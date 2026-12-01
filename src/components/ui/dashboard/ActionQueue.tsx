@@ -1,8 +1,8 @@
-import { Link } from 'react-router'
-
 import { CaretRight, CheckCircle } from '@phosphor-icons/react'
 
-import { cn, FOCUS_RING_CLASS, PANEL_CLASS } from '@/lib/ui/styles'
+import { cn, PANEL_CLASS } from '@/lib/ui/styles'
+
+import ActionTarget from './ActionTarget'
 
 export interface ActionQueueItem {
   key: string
@@ -12,6 +12,7 @@ export interface ActionQueueItem {
   count: number
   tone: 'warning' | 'danger'
   to?: string
+  onSelect?: () => void
 }
 
 interface Props {
@@ -58,7 +59,7 @@ function Row({ item }: { item: ActionQueueItem }) {
           className="shrink-0 text-emerald-600 dark:text-emerald-400"
         />
       )}
-      {item.count > 0 && item.to !== undefined && (
+      {item.count > 0 && (item.to !== undefined || item.onSelect !== undefined) && (
         <CaretRight
           size={16}
           weight="bold"
@@ -69,27 +70,19 @@ function Row({ item }: { item: ActionQueueItem }) {
     </>
   )
 
-  const rowClass = 'flex items-center gap-4 rounded-2xl px-2 py-3'
-
-  if (item.to !== undefined) {
-    return (
-      <Link
-        to={item.to}
-        className={cn(
-          rowClass,
-          'group cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]',
-          FOCUS_RING_CLASS,
-        )}
-      >
-        {body}
-      </Link>
-    )
-  }
-
-  return <div className={rowClass}>{body}</div>
+  return (
+    <ActionTarget
+      to={item.to}
+      onSelect={item.onSelect}
+      className="flex items-center gap-4 rounded-2xl px-2 py-3"
+      interactiveClassName="group cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]"
+    >
+      {body}
+    </ActionTarget>
+  )
 }
 
-/** Hàng đợi việc của admin: số lớn bên trái để quét nhanh, bấm vào là tới đúng bộ lọc. */
+/** Hàng đợi việc: số lớn bên trái để quét nhanh, bấm vào là tới đúng bộ lọc. */
 export default function ActionQueue({ items }: Props) {
   let pending = 0
   for (const item of items) {

@@ -356,6 +356,7 @@ export default function ShopDashboard() {
           pendingReturnsCount={pendingReturnsCount}
           lowStockCount={lowStockCount}
           unreadChatCount={unreadChatCount}
+          unansweredQnaCount={unansweredQnaCount}
         />
       )}
 

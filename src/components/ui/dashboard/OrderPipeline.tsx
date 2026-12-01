@@ -1,7 +1,7 @@
-import { Link } from 'react-router'
-
 import { formatDuration, formatPercent, safeRatio } from '@/lib/admin/adminStats'
-import { cn, FOCUS_RING_CLASS, PANEL_CLASS } from '@/lib/ui/styles'
+import { cn, PANEL_CLASS } from '@/lib/ui/styles'
+
+import ActionTarget from './ActionTarget'
 
 export interface PipelineStage {
   status: string
@@ -17,6 +17,14 @@ interface Props {
   cancelled: number
   avgConfirmHours: number
   avgDeliveryHours: number
+  /** Câu hiện khi chưa có đơn nào. */
+  emptyText: string
+  /** Nhãn của thời gian xác nhận, ví dụ "Shop xác nhận đơn sau". */
+  confirmLabel: string
+  /** Link tới danh sách đơn đã lọc theo trạng thái (admin). */
+  stageHref?: (status: string) => string
+  /** Hoặc đổi tab tại chỗ (kênh người bán). */
+  onSelectStage?: (status: string) => void
 }
 
 /**
@@ -29,8 +37,21 @@ export default function OrderPipeline({
   cancelled,
   avgConfirmHours,
   avgDeliveryHours,
+  emptyText,
+  confirmLabel,
+  stageHref,
+  onSelectStage,
 }: Props) {
   const cancelRate = safeRatio(cancelled, total)
+
+  function stageSelect(status: string): (() => void) | undefined {
+    if (onSelectStage === undefined) {
+      return undefined
+    }
+    return function () {
+      onSelectStage(status)
+    }
+  }
 
   return (
     <section aria-labelledby="order-pipeline-title" className={cn(PANEL_CLASS, 'h-full')}>
@@ -48,7 +69,7 @@ export default function OrderPipeline({
 
       {total === 0 && (
         <p className="mt-4 rounded-2xl border border-dashed border-zinc-200 px-4 py-8 text-center text-xs text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-          Chưa có đơn hàng nào trên sàn.
+          {emptyText}
         </p>
       )}
 
@@ -76,12 +97,11 @@ export default function OrderPipeline({
             {stages.map(function (stage) {
               return (
                 <li key={stage.status}>
-                  <Link
-                    to={`/admin/orders?status=${stage.status}`}
-                    className={cn(
-                      'group block cursor-pointer rounded-xl px-1 py-0.5 transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]',
-                      FOCUS_RING_CLASS,
-                    )}
+                  <ActionTarget
+                    to={stageHref?.(stage.status)}
+                    onSelect={stageSelect(stage.status)}
+                    className="group block rounded-xl px-1 py-0.5"
+                    interactiveClassName="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]"
                   >
                     <span className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
                       <span
@@ -96,7 +116,7 @@ export default function OrderPipeline({
                         {formatPercent(safeRatio(stage.count, total))}
                       </span>
                     </span>
-                  </Link>
+                  </ActionTarget>
                 </li>
               )
             })}
@@ -106,7 +126,7 @@ export default function OrderPipeline({
 
       <dl className="mt-5 grid grid-cols-1 gap-3 border-t border-zinc-100 pt-4 sm:grid-cols-3 dark:border-white/[0.06]">
         <div>
-          <dt className="text-xs text-zinc-500 dark:text-zinc-400">Shop xác nhận đơn sau</dt>
+          <dt className="text-xs text-zinc-500 dark:text-zinc-400">{confirmLabel}</dt>
           <dd className="mt-0.5 text-base font-semibold text-[#17203a] tabular-nums dark:text-[#e2e8f0]">
             {formatDuration(avgConfirmHours)}
           </dd>

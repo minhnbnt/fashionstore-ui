@@ -4,14 +4,14 @@ import { useGetAdminStats } from '@generated/endpoints/admin-stats/admin-stats'
 import { ArrowClockwise } from '@phosphor-icons/react'
 
 import AdminShell from '@/components/admin/AdminShell'
-import ActionQueue from '@/components/admin/dashboard/ActionQueue'
-import CompositionPanel from '@/components/admin/dashboard/CompositionPanel'
-import KpiLedger from '@/components/admin/dashboard/KpiLedger'
 import MarketplaceHealth from '@/components/admin/dashboard/MarketplaceHealth'
-import OrderPipeline from '@/components/admin/dashboard/OrderPipeline'
-import PeriodChart from '@/components/admin/dashboard/PeriodChart'
-import RankingList from '@/components/admin/dashboard/RankingList'
 import PendingShopsQueue from '@/components/admin/PendingShopsQueue'
+import ActionQueue from '@/components/ui/dashboard/ActionQueue'
+import CompositionPanel from '@/components/ui/dashboard/CompositionPanel'
+import KpiLedger from '@/components/ui/dashboard/KpiLedger'
+import OrderPipeline from '@/components/ui/dashboard/OrderPipeline'
+import PeriodChart from '@/components/ui/dashboard/PeriodChart'
+import RankingList from '@/components/ui/dashboard/RankingList'
 import { DashboardSkeleton } from '@/components/ui/Skeleton'
 import { formatCompactVnd, periodWindow } from '@/lib/admin/adminStats'
 import { hookErrorMessage, takeData } from '@/lib/api/apiAdapters'
@@ -24,11 +24,11 @@ import {
   segmentedTrackClass,
 } from '@/lib/ui/styles'
 
-import type { ActionQueueItem } from '@/components/admin/dashboard/ActionQueue'
-import type { CompositionGroup } from '@/components/admin/dashboard/CompositionPanel'
-import type { KpiCell } from '@/components/admin/dashboard/KpiLedger'
-import type { PipelineStage } from '@/components/admin/dashboard/OrderPipeline'
-import type { RankingRow } from '@/components/admin/dashboard/RankingList'
+import type { ActionQueueItem } from '@/components/ui/dashboard/ActionQueue'
+import type { CompositionGroup } from '@/components/ui/dashboard/CompositionPanel'
+import type { KpiCell } from '@/components/ui/dashboard/KpiLedger'
+import type { PipelineStage } from '@/components/ui/dashboard/OrderPipeline'
+import type { RankingRow } from '@/components/ui/dashboard/RankingList'
 import type { TrendMetric } from '@/types/admin'
 import type { AdminStatsResponse } from '@generated/model/adminStatsResponse'
 
@@ -228,7 +228,7 @@ export default function AdminDashboard() {
   const activeMetric = METRICS.find((item) => item.metric === metric) ?? METRICS[0]
   const chartWindow = periodWindow(stats, metric, days)
 
-  const kpiCells: KpiCell[] = METRICS.map(function (item) {
+  const kpiCells: KpiCell<TrendMetric>[] = METRICS.map(function (item) {
     const win = periodWindow(stats, item.metric, days)
     return {
       metric: item.metric,
@@ -310,7 +310,13 @@ export default function AdminDashboard() {
 
       {stats !== undefined && (
         <div className="space-y-5">
-          <KpiLedger cells={kpiCells} days={days} selected={metric} onSelect={setMetric} />
+          <KpiLedger
+            cells={kpiCells}
+            label={`Chỉ số ${days} ngày gần nhất`}
+            baseline={`so với ${days} ngày trước đó`}
+            selected={metric}
+            onSelect={setMetric}
+          />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
             <section aria-labelledby="trend-title" className={cn(PANEL_CLASS, 'xl:col-span-8')}>
@@ -346,6 +352,9 @@ export default function AdminDashboard() {
                 cancelled={stats.cancelledOrders ?? 0}
                 avgConfirmHours={stats.avgConfirmHours ?? 0}
                 avgDeliveryHours={stats.avgDeliveryHours ?? 0}
+                emptyText="Chưa có đơn hàng nào trên sàn."
+                confirmLabel="Shop xác nhận đơn sau"
+                stageHref={(status) => `/admin/orders?status=${status}`}
               />
             </div>
             <div className="xl:col-span-5">
@@ -382,7 +391,7 @@ export default function AdminDashboard() {
             />
           </div>
 
-          <CompositionPanel groups={compositionGroups(stats)} />
+          <CompositionPanel title="Cơ cấu nền tảng" groups={compositionGroups(stats)} />
 
           <PendingShopsQueue pendingCount={stats.pendingShops ?? 0} />
         </div>

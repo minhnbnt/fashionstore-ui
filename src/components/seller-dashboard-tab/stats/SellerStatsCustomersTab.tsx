@@ -1,363 +1,337 @@
+import { useState } from 'react'
+
 import {
   useGetCustomerOverview,
-  useGetFollowerTrend,
+  useGetShopOverviewStats,
   useGetTopCustomers,
 } from '@generated/endpoints/seller-statistics/seller-statistics'
-import {
-  Crown,
-  Heart,
-  Lightbulb,
-  Receipt,
-  TrendDown,
-  TrendUp,
-  UserCheck,
-  UserPlus,
-  Users,
-  WarningCircle,
-} from '@phosphor-icons/react'
+import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react'
 
-import { CircularProgress, DonutChart } from '@/components/ui/charts'
+import HealthPanel from '@/components/ui/dashboard/HealthPanel'
+import KpiLedger from '@/components/ui/dashboard/KpiLedger'
+import PeriodChart from '@/components/ui/dashboard/PeriodChart'
 import { DashboardSkeleton } from '@/components/ui/Skeleton'
+import { formatCompactVnd, formatPercent, safeRatio } from '@/lib/admin/adminStats'
 import { takeData } from '@/lib/api/apiAdapters'
-import { formatDateTime, formatVnd } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { customerAnalyticsData, topCustomerItems } from '@/lib/seller/sellerStatsAdapters'
-import { badgeToneClass, cn, iconChipClass, PANEL_CLASS } from '@/lib/ui/styles'
+import { shopPeriodWindow } from '@/lib/seller/shopOverview'
+import {
+  cn,
+  PANEL_CLASS,
+  secondaryButtonClass,
+  segmentedItemClass,
+  segmentedTrackClass,
+} from '@/lib/ui/styles'
 
+import type { HealthMetric } from '@/components/ui/dashboard/HealthPanel'
+import type { KpiCell } from '@/components/ui/dashboard/KpiLedger'
 import type { CustomerAnalyticsData, TopCustomerItem } from '@/types/seller'
+import type { ShopOverviewStatsResponse } from '@generated/model/shopOverviewStatsResponse'
 
 interface Props {
   shopId: string
 }
 
-export default function SellerStatsCustomersTab({ shopId }: Props) {
-  const isEnabled = shopId !== ''
+const PERIODS = [7, 14, 30]
 
-  const overviewQuery = useGetCustomerOverview(shopId, { query: { enabled: isEnabled } })
-  const topCustomersQuery = useGetTopCustomers(
-    shopId,
-    { limit: 10 },
-    { query: { enabled: isEnabled } },
+function formatCount(value: number): string {
+  return value.toLocaleString('vi-VN')
+}
+
+function ledgerCells(
+  customers: CustomerAnalyticsData,
+  overview: ShopOverviewStatsResponse | undefined,
+  days: number,
+): KpiCell[] {
+  const followers = shopPeriodWindow(overview, 'newFollowers', days)
+  const buyers = overview?.activeBuyers ?? 0
+
+  return [
+    {
+      metric: 'customers',
+      label: 'Khách đã mua',
+      value: formatCount(customers.totalCustomers),
+      change: null,
+      note: `${formatCount(buyers)} người mua trong 30 ngày gần nhất`,
+    },
+    {
+      metric: 'retention',
+      label: 'Tỷ lệ mua lại',
+      value: formatPercent(customers.retentionRate),
+      change: null,
+      note: `${formatCount(customers.returningCustomers)} khách có từ 2 đơn trở lên`,
+    },
+    {
+      metric: 'aov',
+      label: 'Giá trị TB mỗi đơn',
+      value: formatCompactVnd(customers.avgOrderValue),
+      change: null,
+      note: 'Bình quân trên từng khách, đơn chưa hủy',
+    },
+    {
+      metric: 'followers',
+      label: `Người theo dõi mới ${days} ngày`,
+      value: formatCount(followers.currentTotal),
+      change: followers.change,
+    },
+  ]
+}
+
+function loyaltyMetrics(
+  customers: CustomerAnalyticsData,
+  overview: ShopOverviewStatsResponse | undefined,
+): HealthMetric[] {
+  const activeBuyers = overview?.activeBuyers ?? 0
+  const repeatBuyers = overview?.repeatBuyers ?? 0
+  const recentRate = safeRatio(repeatBuyers, activeBuyers)
+
+  let followerDetail = 'Chưa có thay đổi trong tháng này'
+  if (customers.followerChange > 0) {
+    followerDetail = `+${formatCount(customers.followerChange)} trong tháng này`
+  }
+  if (customers.followerChange < 0) {
+    followerDetail = `${formatCount(customers.followerChange)} trong tháng này`
+  }
+
+  return [
+    {
+      label: 'Khách mua lại, từ trước tới nay',
+      value: formatPercent(customers.retentionRate),
+      detail: `${formatCount(customers.returningCustomers)} / ${formatCount(customers.totalCustomers)} khách`,
+      ratio: customers.retentionRate,
+    },
+    {
+      label: 'Khách mua lại trong 30 ngày',
+      value: formatPercent(recentRate),
+      detail: `${formatCount(repeatBuyers)} / ${formatCount(activeBuyers)} người mua`,
+      ratio: recentRate,
+    },
+    {
+      label: 'Mua một lần, chưa quay lại',
+      value: formatCount(customers.newCustomers),
+      detail: 'Nên chăm sóc qua tin nhắn để giữ chân',
+    },
+    {
+      label: 'Người theo dõi shop',
+      value: formatCount(overview?.totalFollowers ?? customers.totalFollowers),
+      detail: followerDetail,
+    },
+  ]
+}
+
+function TopCustomersTable({ rows }: { rows: TopCustomerItem[] }) {
+  return (
+    <section aria-labelledby="top-customers-title" className={PANEL_CLASS}>
+      <h2
+        id="top-customers-title"
+        className="font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]"
+      >
+        Khách mua nhiều nhất
+      </h2>
+      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+        Top 10 theo tổng chi tiêu từ trước tới nay, chỉ tính đơn chưa hủy
+      </p>
+
+      {rows.length === 0 && (
+        <p className="mt-4 rounded-2xl border border-dashed border-zinc-200 px-4 py-8 text-center text-xs text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+          Chưa có khách nào mua hàng.
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div className="-mx-2 mt-3 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-zinc-100 text-xs text-zinc-500 dark:border-white/[0.06] dark:text-zinc-400">
+                <th scope="col" className="w-10 px-2 pb-2 font-semibold">
+                  #
+                </th>
+                <th scope="col" className="px-2 pb-2 font-semibold">
+                  Khách hàng
+                </th>
+                <th scope="col" className="px-2 pb-2 text-right font-semibold">
+                  Số đơn
+                </th>
+                <th scope="col" className="px-2 pb-2 text-right font-semibold">
+                  Tổng chi tiêu
+                </th>
+                <th scope="col" className="px-2 pb-2 text-right font-semibold">
+                  Đơn gần nhất
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+              {rows.map(function (customer, index) {
+                let name = customer.buyerName
+                if (name === '') {
+                  name = 'Khách hàng'
+                }
+                return (
+                  <tr key={customer.buyerId}>
+                    <td className="px-2 py-2.5 font-semibold text-zinc-400 tabular-nums dark:text-zinc-500">
+                      {index + 1}
+                    </td>
+                    <td className="px-2 py-2.5 font-semibold text-[#17203a] dark:text-[#e2e8f0]">
+                      {name}
+                    </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">
+                      {formatCount(customer.orderCount)}
+                    </td>
+                    <td className="px-2 py-2.5 text-right font-semibold text-[#17203a] tabular-nums dark:text-[#e2e8f0]">
+                      {formatCompactVnd(customer.totalSpent)}
+                    </td>
+                    <td className="px-2 py-2.5 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
+                      {formatDateTime(customer.lastOrderAt)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
-  const followerQuery = useGetFollowerTrend(shopId, { query: { enabled: isEnabled } })
+}
 
-  if (overviewQuery.isPending && topCustomersQuery.isPending) {
+export default function SellerStatsCustomersTab({ shopId }: Props) {
+  const enabled = shopId !== ''
+  const [days, setDays] = useState(30)
+
+  const customersQuery = useGetCustomerOverview(shopId, { query: { enabled } })
+  const overviewQuery = useGetShopOverviewStats(shopId, {
+    query: { enabled, staleTime: 60_000 },
+  })
+  const topCustomersQuery = useGetTopCustomers(shopId, { limit: 10 }, { query: { enabled } })
+
+  const queries = [customersQuery, overviewQuery, topCustomersQuery]
+  let isFetching = false
+  let hasError = false
+  for (const query of queries) {
+    isFetching = isFetching || query.isFetching
+    hasError = hasError || query.isError
+  }
+
+  if (customersQuery.isPending && overviewQuery.isPending) {
     return <DashboardSkeleton />
   }
 
-  const hasError = overviewQuery.isError || topCustomersQuery.isError || followerQuery.isError
-
-  let stats: CustomerAnalyticsData = customerAnalyticsData(null)
-  if (overviewQuery.data !== undefined) {
-    stats = customerAnalyticsData(takeData(overviewQuery.data))
+  let customers = customerAnalyticsData(null)
+  if (customersQuery.data !== undefined) {
+    customers = customerAnalyticsData(takeData(customersQuery.data))
   }
-
+  let overview: ShopOverviewStatsResponse | undefined
+  if (overviewQuery.isSuccess) {
+    overview = takeData(overviewQuery.data)
+  }
   let topCustomers: TopCustomerItem[] = []
   if (topCustomersQuery.data !== undefined) {
     topCustomers = topCustomerItems(takeData(topCustomersQuery.data))
   }
 
-  let followerCount = stats.totalFollowers
-  let followerChange = stats.followerChange
-  if (followerQuery.data !== undefined) {
-    const fd = takeData(followerQuery.data)
-    if (fd.totalFollowers !== undefined) {
-      followerCount = fd.totalFollowers
-    }
-    if (fd.followerChange !== undefined) {
-      followerChange = fd.followerChange
-    }
+  const followerWindow = shopPeriodWindow(overview, 'newFollowers', days)
+
+  let refreshIconClass = ''
+  if (isFetching) {
+    refreshIconClass = 'motion-safe:animate-spin'
   }
 
-  const customerDonutData = [
-    {
-      label: 'Khách hàng mới',
-      value: stats.newCustomers,
-      color: '#1d4ed8',
-    },
-    {
-      label: 'Khách quay lại',
-      value: stats.returningCustomers,
-      color: '#10b981',
-    },
-  ]
-
-  const retentionPercent = Math.round(stats.retentionRate * 100 * 10) / 10
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className={cn(PANEL_CLASS, 'flex flex-col gap-2 p-6')}>
-        <div className="flex items-center gap-2">
-          <span className={cn('rounded-full px-3 py-1 text-xs font-bold', badgeToneClass('info'))}>
-            Khách Hàng & Người Theo Dõi
-          </span>
+    <div className="space-y-5">
+      <div
+        className={cn(
+          PANEL_CLASS,
+          'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between',
+        )}
+      >
+        <div className="min-w-0">
+          <h2 className="text-lg font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]">
+            Khách hàng
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
+            Ai đang mua, bao nhiêu người quay lại, và shop có thêm người theo dõi không.
+          </p>
         </div>
-        <h2 className="text-xl font-black text-[#17203a] dark:text-white">
-          Phân Tích Chân Dung Khách Hàng
-        </h2>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Theo dõi số lượng khách hàng mới, tỷ lệ khách quay lại và xếp hạng khách hàng thân thiết
-          của Shop
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <fieldset className={cn(segmentedTrackClass(), 'm-0 min-w-0 border-0')}>
+            <legend className="sr-only">Chọn kỳ xem người theo dõi</legend>
+            {PERIODS.map(function (period) {
+              return (
+                <button
+                  key={period}
+                  type="button"
+                  aria-pressed={period === days}
+                  onClick={() => setDays(period)}
+                  className={segmentedItemClass(period === days)}
+                >
+                  {period} ngày
+                </button>
+              )
+            })}
+          </fieldset>
+          <button
+            type="button"
+            onClick={function () {
+              for (const query of queries) {
+                void query.refetch()
+              }
+            }}
+            disabled={isFetching}
+            className={cn(secondaryButtonClass(), 'cursor-pointer')}
+          >
+            <ArrowClockwise size={16} weight="bold" className={refreshIconClass} />
+            <span>Làm mới</span>
+          </button>
+        </div>
       </div>
 
       {hasError && (
-        <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
-          <WarningCircle size={16} weight="bold" className="shrink-0" />
-          <span>Không thể tải đầy đủ dữ liệu khách hàng. Vui lòng thử lại sau.</span>
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+        >
+          <WarningCircle size={16} weight="bold" className="shrink-0" aria-hidden="true" />
+          <span>Không tải được một phần số liệu khách hàng. Bấm Làm mới để thử lại.</span>
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className={PANEL_CLASS}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Tổng số khách hàng
-            </span>
-            <div className={cn(iconChipClass(), 'h-9 w-9')}>
-              <Users size={18} weight="bold" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-black text-[#17203a] tabular-nums dark:text-white">
-            {stats.totalCustomers.toLocaleString('vi-VN')}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Đã từng đặt hàng thành công
-          </p>
-        </div>
+      <KpiLedger
+        cells={ledgerCells(customers, overview, days)}
+        label="Chỉ số khách hàng của shop"
+        baseline={`so với ${days} ngày trước đó`}
+      />
 
-        <div className={PANEL_CLASS}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Khách hàng mới
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-              <UserPlus size={18} weight="bold" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-black text-[#17203a] tabular-nums dark:text-white">
-            {stats.newCustomers.toLocaleString('vi-VN')}
-          </p>
-          <p className="mt-1 text-xs text-blue-700 dark:text-sky-300">Mua lần đầu tại Shop</p>
-        </div>
-
-        <div className={PANEL_CLASS}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Tỷ lệ giữ chân khách
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-              <UserCheck size={18} weight="bold" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-black text-[#17203a] tabular-nums dark:text-white">
-            {retentionPercent}%
-          </p>
-          <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
-            {stats.returningCustomers} khách mua từ 2 lần trở lên
-          </p>
-        </div>
-
-        <div className={PANEL_CLASS}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Giá trị TB mỗi đơn (AOV)
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-              <Receipt size={18} weight="bold" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-black text-[#17203a] tabular-nums dark:text-white">
-            {formatVnd(stats.avgOrderValue)}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Doanh thu / Tổng đơn hoàn tất
-          </p>
-        </div>
-      </div>
-
-      {/* Grid: Cơ cấu khách hàng + Người theo dõi */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className={cn(PANEL_CLASS, 'p-6')}>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <section
+          aria-labelledby="follower-trend-title"
+          className={cn(PANEL_CLASS, 'xl:col-span-8')}
+        >
           <div className="mb-4">
-            <h3 className="text-base font-bold text-[#17203a] dark:text-white">
-              Cơ cấu khách hàng mới & quay lại
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Tỷ trọng giữa người mua mới và khách hàng trung thành
+            <h2
+              id="follower-trend-title"
+              className="font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]"
+            >
+              Người theo dõi mới theo ngày
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              {days} ngày gần nhất theo giờ Việt Nam. Nét đứt là kỳ liền trước.
             </p>
           </div>
+          <PeriodChart
+            title={`Người theo dõi mới, ${days} ngày gần nhất`}
+            current={followerWindow.current}
+            previous={followerWindow.previous}
+            formatValue={formatCount}
+          />
+        </section>
 
-          <div className="pt-2">
-            <DonutChart
-              data={customerDonutData}
-              centerLabel="Tổng khách"
-              centerValue={stats.totalCustomers.toString()}
-            />
-          </div>
-        </div>
-
-        <div className={cn(PANEL_CLASS, 'flex flex-col justify-between p-6')}>
-          <div>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-[#17203a] dark:text-white">
-                  Tăng trưởng người theo dõi Shop
-                </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Lượng người theo dõi nhận thông báo khi có hàng mới hoặc khuyến mãi
-                </p>
-              </div>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-                <Heart size={22} weight="fill" />
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center gap-6 rounded-2xl bg-zinc-50/70 p-5 dark:bg-white/5">
-              <div className="flex-1">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  Tổng lượt theo dõi hiện tại
-                </span>
-                <p className="mt-1 text-3xl font-black text-[#17203a] tabular-nums dark:text-white">
-                  {followerCount.toLocaleString('vi-VN')}
-                </p>
-                <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
-                  {followerChange >= 0 && (
-                    <span className="flex items-center gap-0.5 text-emerald-700 dark:text-emerald-300">
-                      <TrendUp size={14} weight="bold" />+{followerChange} người theo dõi mới trong
-                      tháng
-                    </span>
-                  )}
-                  {followerChange < 0 && (
-                    <span className="flex items-center gap-0.5 text-rose-700 dark:text-rose-300">
-                      <TrendDown size={14} weight="bold" />
-                      {followerChange} người theo dõi trong tháng
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="shrink-0">
-                <CircularProgress
-                  value={stats.retentionRate}
-                  label="Giữ chân"
-                  subLabel="Trung thành"
-                  size={85}
-                  color="#10b981"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3.5 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
-            <Lightbulb
-              size={16}
-              weight="bold"
-              className="mt-0.5 shrink-0 text-blue-700 dark:text-sky-300"
-            />
-            <span>
-              Mẹo: Chăm sóc khách hàng đã mua hàng qua tin nhắn CSKH và cập nhật bộ sưu tập mới
-              thường xuyên để tăng tỷ lệ khách quay lại.
-            </span>
-          </div>
+        <div className="xl:col-span-4">
+          <HealthPanel title="Giữ chân khách" metrics={loyaltyMetrics(customers, overview)} />
         </div>
       </div>
 
-      {/* Top khách hàng mua nhiều nhất */}
-      <div className={cn(PANEL_CLASS, 'p-6')}>
-        <div className="mb-4 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-            <Crown size={18} weight="bold" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-[#17203a] dark:text-white">
-              Top khách hàng thân thiết chi tiêu nhiều nhất
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Vinh danh những khách hàng VIP có giá trị đóng góp doanh số cao nhất cho Shop
-            </p>
-          </div>
-        </div>
-
-        {topCustomers.length === 0 && (
-          <div className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-            Chưa có đủ số liệu khách hàng chi tiêu
-          </div>
-        )}
-
-        {topCustomers.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-zinc-200 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-                  <th className="pb-3 font-semibold">Hạng</th>
-                  <th className="pb-3 font-semibold">Khách hàng</th>
-                  <th className="pb-3 text-right font-semibold">Số đơn hoàn thành</th>
-                  <th className="pb-3 text-right font-semibold">Tổng chi tiêu</th>
-                  <th className="pb-3 text-right font-semibold">Đơn gần nhất</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-white/5">
-                {topCustomers.map(function (cust, idx) {
-                  let badge = 'bg-zinc-100 text-zinc-600 dark:bg-white/10 dark:text-zinc-300'
-                  if (idx === 0) {
-                    badge = 'bg-amber-500 text-white font-bold'
-                  }
-                  if (idx === 1) {
-                    badge = 'bg-slate-400 text-white font-bold'
-                  }
-                  if (idx === 2) {
-                    badge = 'bg-amber-700 text-white font-bold'
-                  }
-
-                  return (
-                    <tr
-                      key={cust.buyerId + idx}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-white/5"
-                    >
-                      <td className="py-3">
-                        <span
-                          className={cn(
-                            'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs',
-                            badge,
-                          )}
-                        >
-                          {idx + 1}
-                        </span>
-                      </td>
-                      <td className="py-3" aria-label="Thông tin khách hàng">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-blue-700 dark:bg-sky-500/20 dark:text-sky-300">
-                            {cust.buyerName.slice(0, 1).toUpperCase() || 'U'}
-                          </div>
-                          <div>
-                            <span className="font-semibold text-[#17203a] dark:text-white">
-                              {cust.buyerName || 'Khách hàng'}
-                            </span>
-                            <span className="block text-[11px] text-zinc-400 dark:text-zinc-500">
-                              ID: {cust.buyerId.slice(0, 8)}...
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 text-right font-medium text-zinc-700 tabular-nums dark:text-zinc-300">
-                        {cust.orderCount} đơn
-                      </td>
-                      <td className="py-3 text-right font-bold text-blue-700 tabular-nums dark:text-sky-300">
-                        {formatVnd(cust.totalSpent)}
-                      </td>
-                      <td className="py-3 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
-                        {formatDateTime(cust.lastOrderAt)}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <TopCustomersTable rows={topCustomers} />
     </div>
   )
 }

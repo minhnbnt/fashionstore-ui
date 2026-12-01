@@ -1,6 +1,6 @@
-import { Link } from 'react-router'
+import { cn, PANEL_CLASS } from '@/lib/ui/styles'
 
-import { cn, FOCUS_RING_CLASS, PANEL_CLASS } from '@/lib/ui/styles'
+import ActionTarget from './ActionTarget'
 
 export interface RankingRow {
   key: string
@@ -9,6 +9,7 @@ export interface RankingRow {
   value: number
   valueLabel: string
   to?: string
+  onSelect?: () => void
 }
 
 interface Props {
@@ -77,26 +78,16 @@ export default function RankingList({ title, caption, rows, emptyText }: Props) 
               </>
             )
 
-            const rowClass = 'flex gap-3 rounded-2xl px-2 py-2'
-            if (row.to !== undefined) {
-              return (
-                <li key={row.key}>
-                  <Link
-                    to={row.to}
-                    className={cn(
-                      rowClass,
-                      'cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]',
-                      FOCUS_RING_CLASS,
-                    )}
-                  >
-                    {body}
-                  </Link>
-                </li>
-              )
-            }
             return (
-              <li key={row.key} className={rowClass}>
-                {body}
+              <li key={row.key}>
+                <ActionTarget
+                  to={row.to}
+                  onSelect={row.onSelect}
+                  className="flex gap-3 rounded-2xl px-2 py-2"
+                  interactiveClassName="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-white/[0.04]"
+                >
+                  {body}
+                </ActionTarget>
               </li>
             )
           })}

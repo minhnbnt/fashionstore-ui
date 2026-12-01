@@ -16,7 +16,7 @@ interface Props {
 
 const CHART_HEIGHT = 240
 
-/** Chỉ hiện nhãn ngày đủ thưa để không chồng chữ: 7 ngày hiện hết, 30 ngày cách 5. */
+/** Chỉ hiện nhãn ngày đủ thưa để không chồng chữ: 7 ngày hiện hết, 30 ngày cách 5, dài hơn thì ~8 nhãn. */
 function labelEvery(count: number): number {
   if (count <= 7) {
     return 1
@@ -24,7 +24,10 @@ function labelEvery(count: number): number {
   if (count <= 14) {
     return 2
   }
-  return 5
+  if (count <= 31) {
+    return 5
+  }
+  return Math.ceil(count / 8)
 }
 
 function deltaText(current: number, previous: number | undefined): string {

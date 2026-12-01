@@ -1,7 +1,7 @@
-import { Link } from 'react-router'
-
 import { breakdownRows, formatPercent } from '@/lib/admin/adminStats'
-import { cn, FOCUS_RING_CLASS, PANEL_CLASS } from '@/lib/ui/styles'
+import { cn, PANEL_CLASS } from '@/lib/ui/styles'
+
+import ActionTarget from './ActionTarget'
 
 export interface CompositionItem {
   label: string
@@ -14,11 +14,13 @@ export interface CompositionGroup {
   key: string
   title: string
   total: number
-  to: string
+  to?: string
+  onSelect?: () => void
   items: CompositionItem[]
 }
 
 interface Props {
+  title: string
   groups: CompositionGroup[]
 }
 
@@ -27,18 +29,21 @@ function GroupColumn({ group }: { group: CompositionGroup }) {
 
   return (
     <div className="min-w-0">
-      <Link
-        to={group.to}
-        className={cn(
-          'flex items-baseline justify-between gap-2 rounded-lg hover:text-blue-700 dark:hover:text-sky-300',
-          FOCUS_RING_CLASS,
-        )}
-      >
-        <h3 className="text-sm font-bold text-[#17203a] dark:text-[#e2e8f0]">{group.title}</h3>
-        <span className="text-xl font-semibold tracking-tight text-[#17203a] tabular-nums dark:text-[#e2e8f0]">
-          {group.total.toLocaleString('vi-VN')}
-        </span>
-      </Link>
+      <h3>
+        <ActionTarget
+          to={group.to}
+          onSelect={group.onSelect}
+          className="flex items-baseline justify-between gap-2 rounded-lg"
+          interactiveClassName="cursor-pointer hover:text-blue-700 dark:hover:text-sky-300"
+        >
+          <span className="text-sm font-bold text-[#17203a] dark:text-[#e2e8f0]">
+            {group.title}
+          </span>
+          <span className="text-xl font-semibold tracking-tight text-[#17203a] tabular-nums dark:text-[#e2e8f0]">
+            {group.total.toLocaleString('vi-VN')}
+          </span>
+        </ActionTarget>
+      </h3>
 
       <ul className="mt-3 space-y-2.5">
         {rows.map(function (row, idx) {
@@ -73,17 +78,32 @@ function GroupColumn({ group }: { group: CompositionGroup }) {
   )
 }
 
-/** Cơ cấu tài khoản / shop / sản phẩm gom vào một panel ba cột thay vì ba thẻ rời. */
-export default function CompositionPanel({ groups }: Props) {
+function columnsClass(count: number): string {
+  if (count <= 1) {
+    return ''
+  }
+  if (count === 2) {
+    return 'md:grid-cols-2'
+  }
+  return 'md:grid-cols-3'
+}
+
+/** Các nhóm cơ cấu (ví dụ tài khoản / shop / sản phẩm) gom vào một panel ba cột thay vì ba thẻ rời. */
+export default function CompositionPanel({ title, groups }: Props) {
   return (
     <section aria-labelledby="composition-title" className={PANEL_CLASS}>
       <h2
         id="composition-title"
         className="font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]"
       >
-        Cơ cấu nền tảng
+        {title}
       </h2>
-      <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-zinc-100 dark:md:divide-white/[0.06]">
+      <div
+        className={cn(
+          'mt-4 grid grid-cols-1 gap-6 md:gap-0 md:divide-x md:divide-zinc-100 dark:md:divide-white/[0.06]',
+          columnsClass(groups.length),
+        )}
+      >
         {groups.map(function (group, index) {
           let padClass = 'md:px-6'
           if (index === 0) {

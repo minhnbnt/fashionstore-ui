@@ -85,15 +85,10 @@ function sumPoints(points: TrendPoint[]): number {
 }
 
 /**
- * Tách chuỗi ngày thành kỳ này (N ngày cuối, tính cả hôm nay) và kỳ trước (N ngày liền trước).
- * Backend trả 60 ngày nên N tối đa 30 vẫn đủ kỳ so sánh.
+ * Tách chuỗi điểm theo ngày (cũ trước mới sau) thành kỳ này (N điểm cuối, tính cả hôm nay)
+ * và kỳ trước (N điểm liền trước). Dùng chung cho dashboard admin và tổng quan shop.
  */
-export function periodWindow(
-  stats: AdminStatsResponse | undefined,
-  metric: TrendMetric,
-  days: number,
-): PeriodWindow {
-  const all = trendPoints(stats, metric)
+export function splitPeriods(all: TrendPoint[], days: number): PeriodWindow {
   const current = all.slice(Math.max(0, all.length - days))
   const previousEnd = all.length - current.length
   const previous = all.slice(Math.max(0, previousEnd - days), previousEnd)
@@ -107,6 +102,15 @@ export function periodWindow(
     previousTotal,
     change: percentChange(currentTotal, previousTotal),
   }
+}
+
+/** Backend trả 60 ngày nên N tối đa 30 vẫn đủ kỳ so sánh. */
+export function periodWindow(
+  stats: AdminStatsResponse | undefined,
+  metric: TrendMetric,
+  days: number,
+): PeriodWindow {
+  return splitPeriods(trendPoints(stats, metric), days)
 }
 
 export function percentChange(current: number, previous: number): number | null {
