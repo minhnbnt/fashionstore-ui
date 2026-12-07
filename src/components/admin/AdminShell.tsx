@@ -14,6 +14,7 @@ import {
   SignOut,
   SquaresFour,
   Storefront,
+  Ticket,
   Users,
 } from '@phosphor-icons/react'
 
@@ -86,6 +87,7 @@ const NAV_GROUPS: AdminNavGroup[] = [
         badgeTone: 'warning',
       },
       { to: '/admin/payments', label: 'Thanh toán', icon: CreditCard, end: false },
+      { to: '/admin/vouchers', label: 'Mã giảm giá', icon: Ticket, end: false },
     ],
   },
   {
@@ -153,6 +155,9 @@ function deriveAdminBreadcrumbs(pathname: string, pageTitle: string): Breadcrumb
   }
   if (pathname === '/admin/payments') {
     return [root, { label: 'Thanh toán' }]
+  }
+  if (pathname === '/admin/vouchers') {
+    return [root, { label: 'Mã giảm giá' }]
   }
   if (pathname === '/admin/products') {
     return [root, { label: 'Sản phẩm' }]

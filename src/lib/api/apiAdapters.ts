@@ -163,6 +163,12 @@ const ERROR_MESSAGES: Record<string, Record<number, string>> = {
     404: 'Đơn hàng không tồn tại hoặc không phải của bạn.',
     409: 'Đơn đã được shop xác nhận nên không hủy được nữa. Tải lại để xem trạng thái mới.',
   },
+  adminVoucher: {
+    400: 'Dữ liệu mã giảm giá chưa hợp lệ. Kiểm tra mã, mức giảm và thời gian hiệu lực.',
+    403: 'Bạn không có quyền quản lý mã giảm giá.',
+    404: 'Mã giảm giá không còn tồn tại. Tải lại danh sách.',
+    409: 'Mã đã tồn tại hoặc đã có lượt dùng nên không thể đổi hoặc xóa. Tải lại để xem trạng thái mới.',
+  },
   adminHolidays: {
     400: 'Năm không hợp lệ.',
     403: 'Bạn không có quyền quản lý lịch nghỉ lễ.',
