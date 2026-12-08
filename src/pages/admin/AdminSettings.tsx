@@ -56,6 +56,7 @@ const ENTITY_FILTERS: { value: EntityFilterValue; label: string }[] = [
   { value: ListConfigAuditEntity.SHIPPING_RATE, label: 'Biểu phí vận chuyển' },
   { value: ListConfigAuditEntity.PAYMENT_GATEWAY, label: 'Cổng thanh toán' },
   { value: ListConfigAuditEntity.PAYMENT_TRANSACTION, label: 'Giao dịch thanh toán' },
+  { value: ListConfigAuditEntity.VOUCHER, label: 'Mã giảm giá' },
 ]
 
 interface SettingsFormState {
@@ -180,6 +181,9 @@ function entityLabel(entity: string | undefined): string {
   if (entity === ListConfigAuditEntity.PAYMENT_TRANSACTION) {
     return 'Giao dịch thanh toán'
   }
+  if (entity === ListConfigAuditEntity.VOUCHER) {
+    return 'Mã giảm giá'
+  }
   if (entity !== undefined && entity !== '') {
     return entity
   }
@@ -195,6 +199,18 @@ function actionLabel(action: string | undefined): string {
   }
   if (action === 'DELETE') {
     return 'Xóa'
+  }
+  if (action === 'ADMIN_VOUCHER_CREATE') {
+    return 'Tạo mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_UPDATE') {
+    return 'Sửa mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_STATUS') {
+    return 'Bật/tắt mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_DELETE') {
+    return 'Xóa mã giảm giá sàn'
   }
   if (action !== undefined && action !== '') {
     return action

@@ -121,6 +121,29 @@ describe('validateAdminVoucherForm', () => {
     expect(validateAdminVoucherForm({ ...base, usageLimit: '' })).toBeNull()
   })
 
+  it('từ chối số tiền giảm cố định có phần thập phân', () => {
+    expect(validateAdminVoucherForm({ ...base, discountValue: '1.5' })).toBe(
+      'Số tiền giảm phải là số nguyên',
+    )
+  })
+
+  it('từ chối đơn tối thiểu có phần thập phân', () => {
+    expect(validateAdminVoucherForm({ ...base, minOrderSubtotal: '1000.5' })).toBe(
+      'Đơn tối thiểu phải là số nguyên',
+    )
+  })
+
+  it('từ chối trần giảm tối đa có phần thập phân', () => {
+    expect(
+      validateAdminVoucherForm({
+        ...base,
+        discountType: 'PERCENTAGE',
+        discountValue: '10',
+        maxDiscountAmount: '500.5',
+      }),
+    ).toBe('Trần giảm tối đa phải là số nguyên')
+  })
+
   it('từ chối thời gian kết thúc không sau bắt đầu', () => {
     expect(validateAdminVoucherForm({ ...base, endsAt: base.startsAt })).toBe(
       'Thời gian kết thúc phải sau thời gian bắt đầu',

@@ -57,11 +57,17 @@ export function validateAdminVoucherForm(form: AdminVoucherForm): string | null 
       if (Number.isFinite(cap) === false || cap <= 0) {
         return 'Trần giảm tối đa phải lớn hơn 0 hoặc để trống'
       }
+      if (Number.isInteger(cap) === false) {
+        return 'Trần giảm tối đa phải là số nguyên'
+      }
     }
   }
   if (form.discountType === 'FIXED_AMOUNT') {
     if (Number.isFinite(value) === false || value < 1) {
       return 'Số tiền giảm phải lớn hơn 0'
+    }
+    if (Number.isInteger(value) === false) {
+      return 'Số tiền giảm phải là số nguyên'
     }
   }
   const minOrder = parseNumber(form.minOrderSubtotal)
@@ -70,6 +76,9 @@ export function validateAdminVoucherForm(form: AdminVoucherForm): string | null 
     (Number.isFinite(minOrder) === false || minOrder < 0)
   ) {
     return 'Đơn tối thiểu không được âm'
+  }
+  if (form.minOrderSubtotal.trim() !== '' && Number.isInteger(minOrder) === false) {
+    return 'Đơn tối thiểu phải là số nguyên'
   }
   if (form.usageLimit.trim() !== '') {
     const limit = parseNumber(form.usageLimit)

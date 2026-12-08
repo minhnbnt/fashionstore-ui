@@ -11,7 +11,6 @@ import {
   validateAdminVoucherForm,
 } from '@/lib/admin/adminVoucher'
 import { hookErrorMessage } from '@/lib/api/apiAdapters'
-import { notify } from '@/lib/notifications'
 
 import ContentDialog, {
   HINT_CLASS,
@@ -130,7 +129,6 @@ export default function AdminVoucherFormDialog({ voucher, onClose, onDone }: Pro
         { data },
         {
           onSuccess: () => onDone('Đã tạo mã giảm giá.'),
-          onError: (err) => notify.fromError(err, 'adminVoucher'),
         },
       )
       return
@@ -139,7 +137,6 @@ export default function AdminVoucherFormDialog({ voucher, onClose, onDone }: Pro
       { id: voucher.id, data },
       {
         onSuccess: () => onDone('Đã lưu mã giảm giá.'),
-        onError: (err) => notify.fromError(err, 'adminVoucher'),
       },
     )
   }
