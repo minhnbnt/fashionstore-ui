@@ -641,7 +641,7 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
     expect(screen.getAllByText('-45.000 ₫')).toHaveLength(2)
   })
 
-  it('hiện adminVoucherError trong khối shop và không gửi mã lỗi khi đặt hàng', async () => {
+  it('voucher sàn đang lỗi: chặn đặt hàng và nhắc đổi hoặc gỡ mã; gỡ mã xong thì đặt được', async () => {
     mockUseCheckoutPreview.mockImplementation(
       (
         _variantIds: string[],
@@ -682,8 +682,56 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
 
+    expect(checkoutMutate).not.toHaveBeenCalled()
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Có mã giảm giá không áp dụng được',
+      expect.stringContaining('Vui lòng đổi hoặc gỡ mã đang báo lỗi'),
+    )
+
+    await user.click(screen.getByRole('button', { name: /Gỡ voucher sàn của/i }))
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    expect(checkoutMutate).toHaveBeenCalledTimes(1)
     const payload = checkoutMutate.mock.calls[0]?.[0]?.data
     expect(payload?.adminVouchers).toBeUndefined()
+  })
+
+  it('mã giảm giá của shop đang lỗi: chặn đặt hàng thay vì âm thầm bỏ mã', async () => {
+    mockUseCheckoutPreview.mockImplementation(
+      (_variantIds: string[], _enabled: boolean, shopVouchers?: Record<string, string>) => {
+        if (shopVouchers?.['shop-a'] === 'SUMMER50K') {
+          return {
+            preview: previewOf([
+              {
+                ...shopQuote('shop-a', 748000, 0, 0),
+                voucherError: 'Mã giảm giá đã hết lượt sử dụng',
+              },
+            ]),
+            isLoading: false,
+            isError: false,
+          }
+        }
+        return {
+          preview: previewOf([shopQuote('shop-a', 748000, 0, 0)]),
+          isLoading: false,
+          isError: false,
+        }
+      },
+    )
+    const user = userEvent.setup()
+    renderCheckout()
+
+    await user.click(
+      screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })[0] as HTMLElement,
+    )
+    await user.click(screen.getByRole('button', { name: /Dùng mã SUMMER50K/i }))
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    expect(checkoutMutate).not.toHaveBeenCalled()
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Có mã giảm giá không áp dụng được',
+      expect.stringContaining('Vui lòng đổi hoặc gỡ mã đang báo lỗi'),
+    )
   })
 
   it('không gửi adminVouchers khi không chọn mã', async () => {

@@ -51,6 +51,10 @@ function resolveShippingAddress(fullAddress: string): string {
   return 'Địa chỉ giao hàng mặc định'
 }
 
+function hasErrorText(value: string | null | undefined): boolean {
+  return value !== null && value !== undefined && value.trim() !== ''
+}
+
 function stepPillClass(status: 'active' | 'done' | 'upcoming'): string {
   if (status === 'active') {
     return 'btn-primary inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-xs'
@@ -302,6 +306,30 @@ export default function Checkout() {
   function handlePlaceOrder() {
     if (currentAddress === null) {
       notify.warning('Vui lòng thêm hoặc chọn địa chỉ nhận hàng')
+      return
+    }
+
+    // Mã đang báo lỗi ở bản xem trước: chặn đặt hàng thay vì âm thầm bỏ mã,
+    // để người mua không đặt đơn với tổng tiền khác điều họ nghĩ.
+    const shopsWithInvalidVoucher: string[] = []
+    for (const group of shopGroups) {
+      const quote = shopQuotes.get(group.shopId)
+      if (quote === undefined) {
+        continue
+      }
+      const shopCode = (selectedVouchers[group.shopId] ?? '').trim()
+      const adminCode = (selectedAdminVouchers[group.shopId] ?? '').trim()
+      const hasShopVoucherError = shopCode !== '' && hasErrorText(quote.voucherError)
+      const hasAdminVoucherError = adminCode !== '' && hasErrorText(quote.adminVoucherError)
+      if (hasShopVoucherError || hasAdminVoucherError) {
+        shopsWithInvalidVoucher.push(group.shopName || 'Shop')
+      }
+    }
+    if (shopsWithInvalidVoucher.length > 0) {
+      notify.warning(
+        'Có mã giảm giá không áp dụng được',
+        `Vui lòng đổi hoặc gỡ mã đang báo lỗi ở: ${shopsWithInvalidVoucher.join(', ')}.`,
+      )
       return
     }
 
