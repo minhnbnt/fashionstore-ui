@@ -120,7 +120,9 @@ describe('checkout error messages', () => {
         'checkout',
         new ApiError(409, 'Platform voucher usage limit has been reached'),
       ),
-    ).toBe('Mã giảm giá hoặc tồn kho vừa thay đổi. Vui lòng tải lại trang để xem lại đơn hàng.')
+    ).toBe(
+      'Không thể đặt hàng do mã giảm giá, tồn kho hoặc phương thức thanh toán vừa thay đổi. Vui lòng tải lại trang để kiểm tra lại đơn hàng.',
+    )
   })
 
   it('404 báo mã giảm giá không tồn tại', () => {
