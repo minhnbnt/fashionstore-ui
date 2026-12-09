@@ -10,6 +10,30 @@ import type { ImageSearchHit } from '@generated/model/imageSearchHit'
 
 const MAX_QUERY_IMAGE_BYTES = 8 * 1024 * 1024
 
+interface SampleQueryImage {
+  label: string
+  filename: string
+  path: string
+}
+
+const SAMPLE_QUERY_IMAGES: SampleQueryImage[] = [
+  {
+    label: 'Áo khoác Blouson',
+    filename: 'ao-khoac-blouson.jpg',
+    path: '/thesis-assets/query-jacket-real.jpg',
+  },
+  {
+    label: 'Sơ mi Linen trắng',
+    filename: 'so-mi-linen.jpg',
+    path: '/thesis-assets/sample-linen-real.jpg',
+  },
+  {
+    label: 'Áo khoác lông cừu',
+    filename: 'ao-khoac-long-cuu.jpg',
+    path: '/thesis-assets/sample-fleece-real.jpg',
+  },
+]
+
 interface Props {
   onResults: (hits: ImageSearchHit[]) => void
   onClear: () => void
@@ -89,14 +113,11 @@ export default function ImageSearchPanel({ onResults, onClear }: Props) {
     onClear()
   }
 
-  async function submit(): Promise<void> {
-    if (file === null) {
-      return
-    }
+  async function submitFile(targetFile: File): Promise<void> {
     setError(null)
     try {
       const response = await mutation.mutateAsync({
-        data: { file },
+        data: { file: targetFile },
         params: { limit: 20 },
       })
       if (response.status === 200) {
@@ -104,6 +125,39 @@ export default function ImageSearchPanel({ onResults, onClear }: Props) {
       }
     } catch (err: unknown) {
       setError(imageSearchErrorText(err))
+    }
+  }
+
+  async function submit(): Promise<void> {
+    if (file === null) {
+      return
+    }
+    await submitFile(file)
+  }
+
+  async function pickSample(sample: SampleQueryImage): Promise<void> {
+    const assetsBase =
+      (import.meta.env.VITE_ASSETS_URL as string | undefined) ??
+      'http://localhost:9000/fashionstore'
+    setError(null)
+    try {
+      const res = await fetch(assetsBase + sample.path)
+      if (res.ok === false) {
+        setError('Không tải được ảnh mẫu.')
+        return
+      }
+      const blob = await res.blob()
+      let mimeType = 'image/jpeg'
+      if (blob.type.startsWith('image/')) {
+        mimeType = blob.type
+      }
+      const sampleFile = new File([blob], sample.filename, {
+        type: mimeType,
+      })
+      accept(sampleFile)
+      await submitFile(sampleFile)
+    } catch {
+      setError('Không tải được ảnh mẫu.')
     }
   }
 
@@ -253,6 +307,35 @@ export default function ImageSearchPanel({ onResults, onClear }: Props) {
                 Xóa ảnh
               </button>
             )}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-200/70 pt-3 dark:border-white/10">
+            <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+              Hoặc thử nhanh ảnh mẫu:
+            </span>
+            {SAMPLE_QUERY_IMAGES.map(function (sample) {
+              const assetsBase =
+                (import.meta.env.VITE_ASSETS_URL as string | undefined) ??
+                'http://localhost:9000/fashionstore'
+              return (
+                <button
+                  key={sample.filename}
+                  type="button"
+                  disabled={mutation.isPending}
+                  onClick={function () {
+                    void pickSample(sample)
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-200/90 bg-white/80 py-1 pr-3 pl-1 text-[11px] font-bold text-zinc-700 transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-zinc-200"
+                >
+                  <img
+                    src={assetsBase + sample.path}
+                    alt={sample.label}
+                    className="h-6 w-6 rounded-full object-cover"
+                  />
+                  <span>{sample.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>

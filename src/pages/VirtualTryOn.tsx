@@ -132,6 +132,29 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     setPersonImage(null)
   }
 
+  async function handleUseSampleModel() {
+    const assetsBase =
+      (import.meta.env.VITE_ASSETS_URL as string | undefined) ??
+      'http://localhost:9000/fashionstore'
+    try {
+      const response = await fetch(assetsBase + '/thesis-assets/vton-person-real.jpg')
+      if (response.ok === false) {
+        return
+      }
+      const blob = await response.blob()
+      let mimeType = 'image/jpeg'
+      if (blob.type.startsWith('image/')) {
+        mimeType = blob.type
+      }
+      const sampleFile = new File([blob], 'nguoi-mau-studio.jpg', {
+        type: mimeType,
+      })
+      processSelectedFile(sampleFile)
+    } catch {
+      // Bỏ qua nếu không tải được ảnh mẫu
+    }
+  }
+
   function processSelectedFile(file: File | undefined) {
     if (file === undefined) {
       return
@@ -516,15 +539,27 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
                     Hoặc bấm nút bên dưới để chọn ảnh từ thiết bị
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={function () {
-                    fileInputRef.current?.click()
-                  }}
-                  className={cn(secondaryButtonClass(), 'mt-1 text-xs')}
-                >
-                  Chọn ảnh từ máy
-                </button>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={function () {
+                      fileInputRef.current?.click()
+                    }}
+                    className={cn(secondaryButtonClass(), 'text-xs')}
+                  >
+                    Chọn ảnh từ máy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={function () {
+                      void handleUseSampleModel()
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/80 px-3.5 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-sky-300"
+                  >
+                    <Sparkle size={14} weight="fill" />
+                    <span>Dùng ảnh người mẫu</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
