@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { getGetMyShopsQueryKey } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
+import { getMineQueryKey } from '@generated/endpoints/shops/shops'
 import { useMe } from '@generated/endpoints/users/users'
 import { ArrowLeft, Heart, MapPin, Package, ShieldWarning, SignOut } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,6 +30,7 @@ export default function Account() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [modalOpen, setModalOpen] = useState(false)
+  const [editingShopId, setEditingShopId] = useState<string | null>(null)
   const roleRefreshAttempted = useRef(false)
 
   const isAddressesDeepLink = searchParams.get('tab') === 'addresses'
@@ -65,12 +67,22 @@ export default function Account() {
   }
 
   function handleShopCreated() {
+    const isResubmit = editingShopId !== null
     setModalOpen(false)
-    notify.success(
-      'Đăng ký mở shop thành công',
-      'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
-    )
+    setEditingShopId(null)
+    if (isResubmit) {
+      notify.success(
+        'Cập nhật và nộp lại hồ sơ shop thành công',
+        'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
+      )
+    } else {
+      notify.success(
+        'Đăng ký mở shop thành công',
+        'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
+      )
+    }
     void queryClient.invalidateQueries({ queryKey: getGetMyShopsQueryKey() })
+    void queryClient.invalidateQueries({ queryKey: getMineQueryKey() })
   }
 
   let userEmail = ''
@@ -112,6 +124,12 @@ export default function Account() {
       { label: 'Sổ địa chỉ' },
     ]
   }
+
+  let modalOpenKey = 'closed'
+  if (modalOpen) {
+    modalOpenKey = 'open'
+  }
+  const modalKey = `${modalOpenKey}-${editingShopId ?? 'new'}`
 
   return (
     <AccountLayout breadcrumbs={breadcrumbs} topBanner={lockedBanner}>
@@ -225,6 +243,11 @@ export default function Account() {
           <section id="seller-channel" className={cn(PANEL_CLASS, 'p-6')}>
             <MyShopsTab
               onOpenRegisterModal={function () {
+                setEditingShopId(null)
+                setModalOpen(true)
+              }}
+              onOpenEditRejectedShop={function (shopId) {
+                setEditingShopId(shopId)
                 setModalOpen(true)
               }}
             />
@@ -234,10 +257,13 @@ export default function Account() {
 
       {/* Shop eKYC Registration Modal */}
       <ShopKycRegistrationModal
+        key={modalKey}
         isOpen={modalOpen}
         userEmail={userEmail}
+        editShopId={editingShopId}
         onClose={function () {
           setModalOpen(false)
+          setEditingShopId(null)
         }}
         onSuccess={handleShopCreated}
       />

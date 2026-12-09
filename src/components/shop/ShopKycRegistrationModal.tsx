@@ -1,7 +1,12 @@
 import { useState } from 'react'
 
 import { useListBanks, useLookupAccount } from '@generated/endpoints/banks/banks'
-import { useRegister } from '@generated/endpoints/shops/shops'
+import {
+  getGetShopRegistrationQueryKey,
+  useGetShopRegistration,
+  useRegister,
+  useResubmitShop,
+} from '@generated/endpoints/shops/shops'
 import { useUpsert } from '@generated/endpoints/users/users'
 import {
   ArrowClockwise,
@@ -16,10 +21,12 @@ import {
   Warning,
   WarningCircle,
 } from '@phosphor-icons/react'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PLACEHOLDER_IMAGE, apiErrorText, takeData } from '@/lib/api/apiAdapters'
 import { uploadImage } from '@/lib/api/uploadImage'
+import { normalizePersonName } from '@/lib/shop/personName'
 
 import LocationAddressSelector from '../common/LocationAddressSelector'
 import Modal from '../Modal'
@@ -28,6 +35,7 @@ import BankSearchSelector from '../seller/BankSearchSelector'
 import type { BankResponse } from '@/types/bank'
 import type { Step } from '@/types/seller'
 import type { PresignRequestPurpose } from '@generated/model/presignRequestPurpose'
+import type { ShopRegistrationResponse } from '@generated/model/shopRegistrationResponse'
 
 function handleImageError(event: React.SyntheticEvent<HTMLImageElement>) {
   const target = event.currentTarget
@@ -39,6 +47,7 @@ function handleImageError(event: React.SyntheticEvent<HTMLImageElement>) {
 interface Props {
   isOpen: boolean
   userEmail: string
+  editShopId?: string | null
   onClose: () => void
   onSuccess: () => void
 }
@@ -66,14 +75,22 @@ function slugify(text: string): string {
   return str
 }
 
-function normalizeName(name: string): string {
-  return name
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .replace(/\s+/g, ' ')
-    .toUpperCase()
+function findMatchingBankBin(banks: BankResponse[], bankName: string): string {
+  const normalized = bankName.trim().toLowerCase()
+  if (normalized === '') {
+    return ''
+  }
+  for (const b of banks) {
+    if (
+      (b.shortName ?? '').toLowerCase() === normalized ||
+      (b.code ?? '').toLowerCase() === normalized ||
+      (b.name ?? '').toLowerCase() === normalized ||
+      (b.bin ?? '').toLowerCase() === normalized
+    ) {
+      return b.bin ?? ''
+    }
+  }
+  return ''
 }
 
 function getStepClass(stepNumber: number, activeStep: number): string {
@@ -106,8 +123,16 @@ function stepName(step: Step): string {
   return 'Cam kết & Hoàn tất'
 }
 
-export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, onSuccess }: Props) {
+export default function ShopKycRegistrationModal({
+  isOpen,
+  userEmail,
+  editShopId,
+  onClose,
+  onSuccess,
+}: Props) {
+  const isEditMode = editShopId !== undefined && editShopId !== null && editShopId !== ''
   const [currentStep, setCurrentStep] = useState<Step>(1)
+  const [hydratedShopId, setHydratedShopId] = useState<string | null>(null)
 
   // Step 1: Shop Basic Info & Branding
   const [name, setName] = useState('')
@@ -167,10 +192,17 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false)
 
+  const queryClient = useQueryClient()
   const upsertUser = useUpsert()
   const registerShop = useRegister()
+  const resubmitShop = useResubmitShop()
   const banksQuery = useListBanks()
   const lookupAccountMutation = useLookupAccount()
+  const registrationQuery = useGetShopRegistration(editShopId ?? '', {
+    query: {
+      enabled: isOpen && isEditMode,
+    },
+  })
 
   let banksList: BankResponse[] = []
   if (banksQuery.data !== undefined) {
@@ -181,8 +213,69 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
     }
   }
 
+  let registration: ShopRegistrationResponse | undefined
+  if (isEditMode && registrationQuery.data !== undefined) {
+    try {
+      registration = takeData(registrationQuery.data)
+    } catch {
+      registration = undefined
+    }
+  }
+
+  if (
+    isOpen &&
+    isEditMode &&
+    editShopId !== undefined &&
+    editShopId !== null &&
+    registration !== undefined &&
+    hydratedShopId !== editShopId
+  ) {
+    setHydratedShopId(editShopId)
+
+    setName(registration.name ?? '')
+    setSlug(registration.slug ?? '')
+    setPhone(registration.phone ?? '')
+    setAddress(registration.address ?? '')
+    setDescription(registration.description ?? '')
+    setLogoUploadId(registration.logoUploadId ?? '')
+    setLogoPreview(registration.logoUrl ?? null)
+    setBannerUploadId(registration.bannerUploadId ?? '')
+    setBannerPreview(registration.bannerUrl ?? null)
+
+    setLegalName(registration.legalName ?? '')
+    setIdNumber(registration.idNumber ?? '')
+    setIdIssuedDate(registration.idIssuedDate ?? '')
+    setIdIssuedPlace(registration.idIssuedPlace ?? '')
+    setTaxCode(registration.taxCode ?? '')
+    setIdFrontUploadId(registration.idFrontUploadId ?? '')
+    setIdFrontPreview(registration.idFrontUrl ?? null)
+    setIdBackUploadId(registration.idBackUploadId ?? '')
+    setIdBackPreview(registration.idBackUrl ?? null)
+    setIdSelfieUploadId(registration.idSelfieUploadId ?? '')
+    setIdSelfiePreview(registration.idSelfieUrl ?? null)
+    setBusinessCertUploadId(registration.businessCertUploadId ?? '')
+    setBusinessCertPreview(registration.businessCertUrl ?? null)
+
+    const regBankName = registration.bankName ?? ''
+    const regBankAccount = registration.bankAccount ?? ''
+    const regBankHolder = registration.bankHolder ?? ''
+    setBankName(regBankName)
+    setBankAccount(regBankAccount)
+    setBankHolder(regBankHolder)
+    setSelectedBankBin('')
+    setBankLookupError(null)
+    const hasPrefilledBank =
+      regBankName.trim() !== '' && regBankAccount.trim() !== '' && regBankHolder.trim() !== ''
+    setIsNapasVerified(hasPrefilledBank)
+  }
+
+  let effectiveBankBin = selectedBankBin
+  if (effectiveBankBin === '' && bankName.trim() !== '' && banksList.length > 0) {
+    effectiveBankBin = findMatchingBankBin(banksList, bankName)
+  }
+
   async function handleLookupAccount(binToUse?: string, accToUse?: string) {
-    const bin = binToUse ?? selectedBankBin
+    const bin = binToUse ?? effectiveBankBin
     const acc = (accToUse ?? bankAccount).trim()
     if (bin === '' || acc.length < 6) {
       return
@@ -218,6 +311,60 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
     return null
   }
 
+  let modalTitle = 'Đăng ký Mở Shop & Định danh eKYC'
+  if (isEditMode) {
+    modalTitle = 'Cập nhật & Nộp lại Hồ sơ Gian hàng'
+  }
+
+  if (isEditMode && registrationQuery.isPending) {
+    return (
+      <Modal title={modalTitle} onClose={onClose} widthClass="max-w-2xl">
+        <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400">
+          <ArrowClockwise size={28} className="animate-spin text-blue-600 dark:text-sky-300" />
+          <p className="mt-3 text-xs font-medium">Đang tải thông tin hồ sơ gian hàng…</p>
+        </div>
+      </Modal>
+    )
+  }
+
+  if (isEditMode && registrationQuery.isError) {
+    return (
+      <Modal title={modalTitle} onClose={onClose} widthClass="max-w-2xl">
+        <div className="mt-4 space-y-4">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+            <WarningCircle
+              size={18}
+              weight="fill"
+              className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400"
+            />
+            <span>
+              {apiErrorText(registrationQuery.error, 'Không thể tải thông tin hồ sơ gian hàng.')}
+            </span>
+          </div>
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-full px-4 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/10"
+            >
+              Đóng
+            </button>
+            <button
+              type="button"
+              onClick={function () {
+                void registrationQuery.refetch()
+              }}
+              className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold"
+            >
+              <ArrowClockwise size={14} weight="bold" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
+
   const isUploadingAny =
     logoUploading ||
     bannerUploading ||
@@ -226,7 +373,8 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
     idSelfieUploading ||
     businessCertUploading
 
-  const isBusy = upsertUser.isPending || registerShop.isPending || isUploadingAny
+  const isBusy =
+    upsertUser.isPending || registerShop.isPending || resubmitShop.isPending || isUploadingAny
 
   const hasUnsavedData =
     name.trim() !== '' ||
@@ -300,6 +448,9 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
 
   function handleNameChange(val: string) {
     setName(val)
+    if (isEditMode) {
+      return
+    }
     const clean = slugify(val)
     if (clean === '') {
       setSlug('')
@@ -315,7 +466,7 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
   const isBankHolderMatch =
     bankHolder.trim() !== '' &&
     legalName.trim() !== '' &&
-    normalizeName(bankHolder) === normalizeName(legalName)
+    normalizePersonName(bankHolder) === normalizePersonName(legalName)
 
   let lookupButtonLabel = 'Tra cứu Napas'
   if (bankLookupLoading) {
@@ -327,14 +478,16 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
       setErrorMessage('Vui lòng nhập tên gian hàng.')
       return false
     }
-    if (slug.trim() === '') {
-      setErrorMessage('Vui lòng nhập định danh Shop (slug).')
-      return false
-    }
-    const slugRegex = /^[a-z0-9-]+$/
-    if (slugRegex.test(slug.trim()) === false) {
-      setErrorMessage('Slug chỉ được chứa chữ thường không dấu, số và dấu gạch ngang.')
-      return false
+    if (!isEditMode) {
+      if (slug.trim() === '') {
+        setErrorMessage('Vui lòng nhập định danh Shop (slug).')
+        return false
+      }
+      const slugRegex = /^[a-z0-9-]+$/
+      if (slugRegex.test(slug.trim()) === false) {
+        setErrorMessage('Slug chỉ được chứa chữ thường không dấu, số và dấu gạch ngang.')
+        return false
+      }
     }
     if (phone.trim() === '') {
       setErrorMessage('Vui lòng nhập số điện thoại kho hàng.')
@@ -476,6 +629,38 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
     setErrorMessage(null)
 
     try {
+      if (editShopId !== undefined && editShopId !== null && editShopId !== '') {
+        await resubmitShop.mutateAsync({
+          id: editShopId,
+          data: {
+            name: name.trim(),
+            description: description.trim(),
+            logoUploadId: logoUploadId.trim(),
+            bannerUploadId: bannerUploadId.trim(),
+            phone: phone.trim(),
+            address: address.trim(),
+            sellerType: 'INDIVIDUAL',
+            legalName: legalName.trim(),
+            idNumber: idNumber.trim(),
+            idIssuedDate: idIssuedDate.trim(),
+            idIssuedPlace: idIssuedPlace.trim(),
+            taxCode: taxCode.trim() || null,
+            idFrontUploadId: idFrontUploadId.trim(),
+            idBackUploadId: idBackUploadId.trim(),
+            idSelfieUploadId: idSelfieUploadId.trim(),
+            businessCertUploadId: businessCertUploadId.trim() || null,
+            bankName: bankName.trim(),
+            bankAccount: bankAccount.trim(),
+            bankHolder: bankHolder.trim(),
+          },
+        })
+        await queryClient.invalidateQueries({
+          queryKey: getGetShopRegistrationQueryKey(editShopId),
+        })
+        onSuccess()
+        return
+      }
+
       const displayName = legalName.trim() || userEmail.split('@')[0] || 'Chủ shop'
       await upsertUser.mutateAsync({
         data: {
@@ -513,27 +698,66 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
     } catch (err: unknown) {
       const raw = apiErrorText(err, '')
       let msg = 'Đăng ký hồ sơ mở shop không thành công. Vui lòng kiểm tra lại thông tin.'
-      if (raw.includes('409') || raw.includes('Conflict') || raw.includes('taken')) {
+      if (isEditMode) {
+        msg = 'Cập nhật và nộp lại hồ sơ không thành công. Vui lòng kiểm tra lại thông tin.'
+      }
+      if (
+        !isEditMode &&
+        (raw.includes('409') || raw.includes('Conflict') || raw.includes('taken'))
+      ) {
         msg = 'Định danh shop (slug) này đã có người đăng ký. Vui lòng chọn slug khác.'
       }
-      if (raw.includes('trùng khớp') || raw.includes('CCCD')) {
+      if (raw.includes('trùng khớp') || raw.includes('CCCD') || raw.includes('match ID card')) {
         msg =
           'Tên chủ tài khoản ngân hàng phải trùng khớp 100% với Họ và tên trên Căn cước công dân.'
+      } else if (isEditMode && raw !== '') {
+        msg = raw
       }
       setErrorMessage(msg)
     }
   }
 
+  let rejectionReason = ''
+  if (registration !== undefined) {
+    const statusReasonText = (registration.statusReason ?? '').trim()
+    const kycReasonText = (registration.kycRejectionReason ?? '').trim()
+    if (statusReasonText !== '') {
+      rejectionReason = statusReasonText
+    } else if (kycReasonText !== '') {
+      rejectionReason = kycReasonText
+    }
+  }
+
+  let submitIdleLabel = 'Nộp hồ sơ eKYC & Mở shop'
+  let submitBusyLabel = 'Đang xử lý nộp hồ sơ…'
+  if (isEditMode) {
+    submitIdleLabel = 'Cập nhật & Nộp lại hồ sơ'
+    submitBusyLabel = 'Đang cập nhật & nộp lại…'
+  }
+
   return (
     <>
-      <Modal
-        title="Đăng ký Mở Shop & Định danh eKYC"
-        onClose={handleRequestClose}
-        widthClass="max-w-2xl"
-      >
+      <Modal title={modalTitle} onClose={handleRequestClose} widthClass="max-w-2xl">
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
           Chống hàng giả, gian lận & rửa tiền theo quy chuẩn TMĐT
         </p>
+
+        {isEditMode && rejectionReason !== '' && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+          >
+            <WarningCircle
+              size={18}
+              weight="fill"
+              className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400"
+            />
+            <p className="leading-relaxed">
+              <span className="font-bold">Yêu cầu chỉnh sửa từ quản trị viên:</span>{' '}
+              {rejectionReason}
+            </p>
+          </div>
+        )}
 
         {/* Multi-Step Stepper Header */}
         <div className="mt-4 grid grid-cols-4 gap-2 text-xs font-bold">
@@ -608,7 +832,10 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                   className="block text-xs font-bold text-zinc-700 dark:text-zinc-300"
                 >
                   Định danh Shop / Slug (URL){' '}
-                  <span className="font-normal text-zinc-400">(Tự sinh độc nhất)</span>{' '}
+                  {isEditMode && <span className="font-normal text-zinc-400">(Cố định)</span>}
+                  {!isEditMode && (
+                    <span className="font-normal text-zinc-400">(Tự sinh độc nhất)</span>
+                  )}{' '}
                   <span className="text-rose-500">*</span>
                 </label>
                 <div className="mt-1 flex items-center rounded-full border border-zinc-300 bg-white/80 px-4 py-2 dark:border-white/15 dark:bg-white/10">
@@ -623,7 +850,10 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                   />
                 </div>
                 <span className="mt-1 block text-[11px] text-zinc-400">
-                  Đường dẫn độc nhất toàn sàn được tự động tạo kèm mã định danh để tránh trùng lặp.
+                  {isEditMode &&
+                    'Đường dẫn gian hàng được giữ cố định, không thay đổi khi nộp lại hồ sơ.'}
+                  {!isEditMode &&
+                    'Đường dẫn độc nhất toàn sàn được tự động tạo kèm mã định danh để tránh trùng lặp.'}
                 </span>
               </div>
 
@@ -1112,6 +1342,20 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                     </span>
                   )}
                 </label>
+                {businessCertPreview !== null && (
+                  <div className="mt-1.5 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={function () {
+                        setBusinessCertUploadId('')
+                        setBusinessCertPreview(null)
+                      }}
+                      className="cursor-pointer text-xs font-semibold text-rose-600 transition hover:underline dark:text-rose-400"
+                    >
+                      Bỏ ảnh giấy phép
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1134,10 +1378,16 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
               {/* Bank Selector with Search (50+ banks) */}
               <BankSearchSelector
                 banks={banksList}
-                selectedBankBin={selectedBankBin}
+                selectedBankBin={effectiveBankBin}
+                fallbackBankLabel={bankName}
                 onSelectBank={(bank) => {
-                  setSelectedBankBin(bank.bin ?? '')
-                  setBankName(bank.shortName ?? bank.name ?? '')
+                  const nextBin = bank.bin ?? ''
+                  const nextName = bank.shortName ?? bank.name ?? ''
+                  if (nextBin === effectiveBankBin && nextName === bankName) {
+                    return
+                  }
+                  setSelectedBankBin(nextBin)
+                  setBankName(nextName)
                   setBankHolder('')
                   setIsNapasVerified(false)
                   setBankLookupError(null)
@@ -1159,15 +1409,29 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                     value={bankAccount}
                     onChange={(e) => {
                       const val = e.target.value.replace(/[^0-9a-zA-Z]/g, '')
+                      if (val === bankAccount) {
+                        return
+                      }
                       setBankAccount(val)
                       setBankHolder('')
                       setIsNapasVerified(false)
                       setBankLookupError(null)
                     }}
-                    onBlur={() => {
+                    onBlur={(e) => {
+                      if (
+                        e.relatedTarget instanceof HTMLElement &&
+                        e.relatedTarget.id === 'btn-lookup-napas'
+                      ) {
+                        return
+                      }
                       const cleanAcc = bankAccount.trim()
-                      if (cleanAcc.length >= 6 && selectedBankBin && !bankLookupLoading) {
-                        void handleLookupAccount(selectedBankBin, cleanAcc)
+                      if (
+                        cleanAcc.length >= 6 &&
+                        effectiveBankBin &&
+                        !bankLookupLoading &&
+                        !isNapasVerified
+                      ) {
+                        void handleLookupAccount(effectiveBankBin, cleanAcc)
                       }
                     }}
                     placeholder="VD: 0011001234567 (STK chính chủ)"
@@ -1175,6 +1439,7 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                   />
                   <button
                     type="button"
+                    id="btn-lookup-napas"
                     disabled={bankLookupLoading || bankAccount.length < 6}
                     onClick={() => void handleLookupAccount()}
                     className="absolute top-1.5 right-1.5 flex cursor-pointer items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
@@ -1378,7 +1643,7 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                 type="button"
                 id="btn-kyc-next-step"
                 onClick={handleNext}
-                disabled={isBusy || (currentStep === 3 && !isBankHolderMatch)}
+                disabled={isBusy || (currentStep === 3 && (!isNapasVerified || !isBankHolderMatch))}
                 className="btn-primary flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span>Tiếp tục</span>
@@ -1397,8 +1662,8 @@ export default function ShopKycRegistrationModal({ isOpen, userEmail, onClose, o
                 className="btn-primary flex cursor-pointer items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <ShieldCheck size={16} weight="bold" />
-                {isBusy && <span>Đang xử lý nộp hồ sơ…</span>}
-                {!isBusy && <span>Nộp hồ sơ eKYC & Mở shop</span>}
+                {isBusy && <span>{submitBusyLabel}</span>}
+                {!isBusy && <span>{submitIdleLabel}</span>}
               </button>
             )}
           </div>

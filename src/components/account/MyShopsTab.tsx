@@ -1,10 +1,6 @@
 import { Link } from 'react-router'
 
-import {
-  getGetMyShopsQueryKey,
-  useGetMyShops,
-} from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
-import { useResubmitShop } from '@generated/endpoints/shops/shops'
+import { useGetMyShops } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
 import {
   ArrowClockwise,
   ArrowRight,
@@ -18,9 +14,8 @@ import {
   WarningCircle,
   WarningOctagon,
 } from '@phosphor-icons/react'
-import { useQueryClient } from '@tanstack/react-query'
 
-import { apiErrorText, takeData } from '@/lib/api/apiAdapters'
+import { takeData } from '@/lib/api/apiAdapters'
 import { formatDateTime } from '@/lib/format'
 import { CARD_CLASS, cn, FOCUS_RING_CLASS } from '@/lib/ui/styles'
 
@@ -28,6 +23,7 @@ import type { SellerShopMembershipResponse } from '@generated/model/sellerShopMe
 
 interface MyShopsTabProps {
   onOpenRegisterModal: () => void
+  onOpenEditRejectedShop: (shopId: string) => void
 }
 
 function getShopStatusBadge(status: string) {
@@ -96,17 +92,11 @@ function canEnterShop(membership: SellerShopMembershipResponse): boolean {
   return true
 }
 
-export default function MyShopsTab({ onOpenRegisterModal }: MyShopsTabProps) {
+export default function MyShopsTab({
+  onOpenRegisterModal,
+  onOpenEditRejectedShop,
+}: MyShopsTabProps) {
   const query = useGetMyShops()
-  const queryClient = useQueryClient()
-
-  const resubmitMutation = useResubmitShop({
-    mutation: {
-      onSuccess: function () {
-        void queryClient.invalidateQueries({ queryKey: getGetMyShopsQueryKey() })
-      },
-    },
-  })
 
   let shops: SellerShopMembershipResponse[] = []
   if (query.data !== undefined) {
@@ -211,6 +201,7 @@ export default function MyShopsTab({ onOpenRegisterModal }: MyShopsTabProps) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shops.map(function (shop) {
             const canEnter = canEnterShop(shop)
+            const hasStatusReason = (shop.statusReason ?? '').trim() !== ''
 
             return (
               <div
@@ -275,23 +266,24 @@ export default function MyShopsTab({ onOpenRegisterModal }: MyShopsTabProps) {
                         <WarningCircle size={16} weight="bold" className="shrink-0" />
                         <span>Hồ sơ mở shop bị từ chối. Vui lòng kiểm tra lại thông tin eKYC.</span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={resubmitMutation.isPending}
-                        onClick={function () {
-                          if (shop.shopId !== undefined) {
-                            resubmitMutation.mutate({ id: shop.shopId })
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
-                      >
-                        <PaperPlaneTilt size={13} weight="bold" />
-                        <span>Nộp lại hồ sơ duyệt</span>
-                      </button>
-                      {resubmitMutation.isError && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                          {apiErrorText(resubmitMutation.error, 'Không thể nộp lại hồ sơ.')}
-                        </p>
+                      {hasStatusReason && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+                          <span className="font-bold">Lý do từ chối:</span> {shop.statusReason}
+                        </div>
+                      )}
+                      {shop.role === 'OWNER' && shop.shopId !== undefined && (
+                        <button
+                          type="button"
+                          onClick={function () {
+                            if (shop.shopId !== undefined) {
+                              onOpenEditRejectedShop(shop.shopId)
+                            }
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
+                        >
+                          <PaperPlaneTilt size={13} weight="bold" />
+                          <span>Cập nhật &amp; nộp lại hồ sơ</span>
+                        </button>
                       )}
                     </div>
                   )}
