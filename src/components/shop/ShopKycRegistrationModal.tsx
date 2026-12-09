@@ -25,6 +25,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PLACEHOLDER_IMAGE, apiErrorText, takeData } from '@/lib/api/apiAdapters'
+import { ApiError } from '@/lib/api/apiFetch'
 import { uploadImage } from '@/lib/api/uploadImage'
 import { normalizePersonName } from '@/lib/shop/personName'
 
@@ -152,7 +153,8 @@ export default function ShopKycRegistrationModal({
   const [bannerPreview, setBannerPreview] = useState<string | null>(null)
   const [bannerUploading, setBannerUploading] = useState(false)
 
-  // Step 2: eKYC Identity Info (Không có loại hình người bán)
+  // Step 2: eKYC Identity Info (giữ nguyên loại hình người bán khi cập nhật hồ sơ bị từ chối)
+  const [sellerType, setSellerType] = useState<'INDIVIDUAL' | 'CORPORATE'>('INDIVIDUAL')
   const [legalName, setLegalName] = useState('')
   const [idNumber, setIdNumber] = useState('')
   const [idIssuedDate, setIdIssuedDate] = useState('')
@@ -201,6 +203,8 @@ export default function ShopKycRegistrationModal({
   const registrationQuery = useGetShopRegistration(editShopId ?? '', {
     query: {
       enabled: isOpen && isEditMode,
+      staleTime: 0,
+      refetchOnMount: 'always',
     },
   })
 
@@ -228,6 +232,7 @@ export default function ShopKycRegistrationModal({
     editShopId !== undefined &&
     editShopId !== null &&
     registration !== undefined &&
+    registrationQuery.isFetching !== true &&
     hydratedShopId !== editShopId
   ) {
     setHydratedShopId(editShopId)
@@ -242,6 +247,11 @@ export default function ShopKycRegistrationModal({
     setBannerUploadId(registration.bannerUploadId ?? '')
     setBannerPreview(registration.bannerUrl ?? null)
 
+    if (registration.sellerType === 'CORPORATE') {
+      setSellerType('CORPORATE')
+    } else {
+      setSellerType('INDIVIDUAL')
+    }
     setLegalName(registration.legalName ?? '')
     setIdNumber(registration.idNumber ?? '')
     setIdIssuedDate(registration.idIssuedDate ?? '')
@@ -316,7 +326,11 @@ export default function ShopKycRegistrationModal({
     modalTitle = 'Cập nhật & Nộp lại Hồ sơ Gian hàng'
   }
 
-  if (isEditMode && registrationQuery.isPending) {
+  const isLoadingRegistration =
+    registrationQuery.isPending ||
+    (hydratedShopId !== editShopId && registrationQuery.isFetching === true)
+
+  if (isEditMode && isLoadingRegistration) {
     return (
       <Modal title={modalTitle} onClose={onClose} widthClass="max-w-2xl">
         <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400">
@@ -532,6 +546,11 @@ export default function ShopKycRegistrationModal({
       setErrorMessage('Vui lòng nhập ngày cấp CCCD.')
       return false
     }
+    const dateRegex = /^\d{2}\/\d{2}\/\d{4}$/
+    if (dateRegex.test(idIssuedDate.trim()) === false) {
+      setErrorMessage('Ngày cấp CCCD phải đúng định dạng dd/MM/yyyy (VD: 15/08/2021).')
+      return false
+    }
     if (idIssuedPlace.trim() === '') {
       setErrorMessage('Vui lòng nhập nơi cấp CCCD.')
       return false
@@ -639,7 +658,7 @@ export default function ShopKycRegistrationModal({
             bannerUploadId: bannerUploadId.trim(),
             phone: phone.trim(),
             address: address.trim(),
-            sellerType: 'INDIVIDUAL',
+            sellerType,
             legalName: legalName.trim(),
             idNumber: idNumber.trim(),
             idIssuedDate: idIssuedDate.trim(),
@@ -710,8 +729,18 @@ export default function ShopKycRegistrationModal({
       if (raw.includes('trùng khớp') || raw.includes('CCCD') || raw.includes('match ID card')) {
         msg =
           'Tên chủ tài khoản ngân hàng phải trùng khớp 100% với Họ và tên trên Căn cước công dân.'
-      } else if (isEditMode && raw !== '') {
-        msg = raw
+      } else if (isEditMode) {
+        if (
+          (err instanceof ApiError && err.status === 409) ||
+          raw.includes('Only rejected shops')
+        ) {
+          msg = 'Hồ sơ gian hàng không còn ở trạng thái bị từ chối nên không thể nộp lại.'
+        } else if (err instanceof ApiError && err.status === 403) {
+          msg = 'Chỉ chủ gian hàng mới có quyền cập nhật và nộp lại hồ sơ.'
+        } else if (err instanceof ApiError && err.status === 400) {
+          msg =
+            'Thông tin hồ sơ chưa hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc và định dạng ngày cấp (dd/MM/yyyy).'
+        }
       }
       setErrorMessage(msg)
     }

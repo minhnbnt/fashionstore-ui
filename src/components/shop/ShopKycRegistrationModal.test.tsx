@@ -369,4 +369,84 @@ describe('ShopKycRegistrationModal (edit & resubmit mode)', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(registrationRefetch).toHaveBeenCalledTimes(1)
   })
+
+  it('giữ nguyên sellerType CORPORATE khi nộp lại và cấu hình staleTime: 0 để luôn tải hồ sơ mới', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useGetShopRegistration).mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          ...MOCK_REGISTRATION,
+          sellerType: 'CORPORATE',
+        },
+      },
+      isPending: false,
+      isFetching: false,
+      isError: false,
+      refetch: registrationRefetch,
+    } as unknown as ReturnType<typeof useGetShopRegistration>)
+
+    renderModal({ editShopId: 'shop-edit-1' })
+
+    const registrationCall = vi.mocked(useGetShopRegistration).mock.calls[0]
+    expect(registrationCall?.[0]).toBe('shop-edit-1')
+    expect(registrationCall?.[1]?.query?.enabled).toBe(true)
+    expect(registrationCall?.[1]?.query?.staleTime).toBe(0)
+    expect(registrationCall?.[1]?.query?.refetchOnMount).toBe('always')
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await user.click(document.getElementById('pledge-genuine') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-legal') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-tax') as HTMLInputElement)
+    await user.click(screen.getByRole('button', { name: 'Cập nhật & Nộp lại hồ sơ' }))
+
+    expect(resubmitMutateAsync).toHaveBeenCalledTimes(1)
+    const callArg = resubmitMutateAsync.mock.calls[0][0] as {
+      id: string
+      data: Record<string, unknown>
+    }
+    expect(callArg.data.sellerType).toBe('CORPORATE')
+  })
+
+  it('chặn Bước 2 khi ngày cấp CCCD không đúng định dạng dd/MM/yyyy', async () => {
+    const user = userEvent.setup()
+    renderModal({ editShopId: 'shop-edit-1' })
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    const dateInput = document.getElementById('input-id-date') as HTMLInputElement
+    await user.clear(dateInput)
+    await user.type(dateInput, '15-08-2021')
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    const errBox = document.getElementById('shop-registration-error')
+    expect(errBox?.textContent).toContain('dd/MM/yyyy')
+    // Vẫn đang ở Bước 2 (chưa chuyển sang Bước 3)
+    expect(document.getElementById('input-id-date')).not.toBeNull()
+  })
+
+  it('ánh xạ lỗi 409 từ backend sang thông báo tiếng Việt khi nộp lại hồ sơ', async () => {
+    const user = userEvent.setup()
+    resubmitMutateAsync.mockRejectedValueOnce(
+      new ApiError(409, 'Only rejected shops can be resubmitted'),
+    )
+    renderModal({ editShopId: 'shop-edit-1' })
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await user.click(document.getElementById('pledge-genuine') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-legal') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-tax') as HTMLInputElement)
+    await user.click(screen.getByRole('button', { name: 'Cập nhật & Nộp lại hồ sơ' }))
+
+    const errBox = document.getElementById('shop-registration-error')
+    expect(errBox?.textContent).toContain('không còn ở trạng thái bị từ chối')
+    expect(errBox?.textContent).not.toContain('Only rejected shops')
+  })
 })
