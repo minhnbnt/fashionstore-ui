@@ -53,7 +53,9 @@ function emptyProfile(shopName: string): ShopProfileData {
     slug: '',
     bio: '',
     logoUrl: '',
+    logoUploadId: null,
     bannerUrl: '',
+    bannerUploadId: null,
     phone: '',
     pickupAddress: '',
     city: '',
@@ -456,8 +458,18 @@ export default function ShopDashboard() {
 
       {isTabAllowed && activeTab === 'STAFF' && <SellerStaffTab shopId={shopId} />}
 
-      {isTabAllowed && activeTab === 'PROFILE' && (
-        <SellerProfileTab key={shopId} shopId={shopId} profile={profile} />
+      {isTabAllowed && activeTab === 'PROFILE' && mineQuery.isPending && <TabLoading />}
+
+      {isTabAllowed && activeTab === 'PROFILE' && mineQuery.isError && (
+        <ShopError status={errorStatus(mineQuery.error)} />
+      )}
+
+      {isTabAllowed && activeTab === 'PROFILE' && currentShop !== null && (
+        <SellerProfileTab
+          key={`${shopId}:${currentShop.id ?? ''}`}
+          shopId={shopId}
+          profile={profile}
+        />
       )}
 
       {isTabAllowed && activeTab === 'STATS_REVENUE' && <SellerStatsRevenueTab shopId={shopId} />}
