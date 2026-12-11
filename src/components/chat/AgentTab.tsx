@@ -279,7 +279,7 @@ function ProductDetailToolBlock(props: { part: ProductDetailToolPart }) {
   return null
 }
 
-/** Nội dung tab "Trợ lý AI" của ChatDock: chat streaming với agent tìm sản phẩm.
+/** Nội dung tab "Trợ lý" của ChatDock: chat streaming với agent tìm sản phẩm.
  *  Hoạt động ở mọi trang — bộ lọc đọc từ URL, "Lọc trên trang" navigate về /search. */
 export default function AgentTab(props: AgentTabProps) {
   const location = useLocation()
@@ -589,7 +589,7 @@ export default function AgentTab(props: AgentTabProps) {
           if (targetConvId === null) {
             let titleSeed = text.slice(0, 40)
             if (titleSeed === '') {
-              titleSeed = 'Thử đồ ảo với AI'
+              titleSeed = 'Thử đồ ảo'
             }
             const newConv = await createConvMutation.mutateAsync(titleSeed)
             targetConvId = newConv.id
@@ -794,7 +794,7 @@ export default function AgentTab(props: AgentTabProps) {
               <button
                 type="button"
                 onClick={props.onBack}
-                aria-label="Quay lại danh sách hội thoại AI"
+                aria-label="Quay lại danh sách hội thoại"
                 className={cn(
                   'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-500 transition hover:bg-[#f6f9ff] hover:text-[#17203a] active:scale-95 md:hidden dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
                   FOCUS_RING_CLASS,
@@ -811,7 +811,7 @@ export default function AgentTab(props: AgentTabProps) {
                 {convHeaderTitle}
               </p>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Trợ lý DHMQ AI · Gợi ý phối đồ & tìm nhanh sản phẩm phù hợp
+                Trợ lý DHMQ · Gợi ý phối đồ & tìm nhanh sản phẩm phù hợp
               </p>
             </div>
           </div>
@@ -864,7 +864,7 @@ export default function AgentTab(props: AgentTabProps) {
           {showConvDropdown && (
             <div className="absolute top-[calc(100%+6px)] right-3 left-3 z-20 max-h-60 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white/95 p-2 shadow-xl backdrop-blur-md dark:border-white/15 dark:bg-[#0a0f1e]">
               <p className="px-2.5 py-1 text-[10px] font-bold tracking-wide text-zinc-400 uppercase">
-                Lịch sử tư vấn AI ({conversations.length})
+                Lịch sử tư vấn ({conversations.length})
               </p>
               {conversations.length === 0 && (
                 <p className="px-2.5 py-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -924,7 +924,7 @@ export default function AgentTab(props: AgentTabProps) {
       {/* Guest Notice */}
       {!isLoggedIn && !isPageVariant && (
         <div className="mx-3.5 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-3 py-2 text-xs text-amber-900 dark:border-white/15 dark:bg-white/5 dark:text-amber-200">
-          <span>Đăng nhập để lưu lại lịch sử tư vấn AI.</span>
+          <span>Đăng nhập để lưu lại lịch sử tư vấn.</span>
           <Link
             to="/login"
             className={cn(
@@ -950,7 +950,7 @@ export default function AgentTab(props: AgentTabProps) {
               <Sparkle size={20} weight="bold" />
             </span>
             <h3 className="text-sm font-bold text-[#17203a] dark:text-white">
-              Trợ lý mua sắm DHMQ AI
+              Trợ lý mua sắm DHMQ
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Mô tả dịp mặc, kiểu dáng, tầm giá hoặc kích cỡ bạn đang tìm — chọn nhanh gợi ý bên
@@ -980,7 +980,7 @@ export default function AgentTab(props: AgentTabProps) {
         )}
         {config === null && (
           <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-800 dark:border-white/15 dark:bg-white/5 dark:text-amber-300">
-            Chưa cấu hình trợ lý AI. Thêm VITE_AI_* vào .env nhé.
+            Chưa cấu hình trợ lý. Thêm VITE_AI_* vào .env nhé.
           </p>
         )}
         {chat.messages.map(renderMessage)}
@@ -1044,7 +1044,7 @@ export default function AgentTab(props: AgentTabProps) {
             onChange={function (e) {
               setInput(e.target.value)
             }}
-            aria-label="Nhập câu hỏi cho trợ lý AI"
+            aria-label="Nhập câu hỏi cho trợ lý"
             placeholder="Mô tả món bạn muốn tìm…"
             disabled={config === null}
             className={CHAT_INPUT_CLASS}

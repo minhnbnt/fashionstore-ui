@@ -159,21 +159,21 @@ describe('ProductInfo — chọn variant và thêm giỏ (DOM)', () => {
     expect(screen.queryByRole('button', { name: 'Thêm giỏ' })).toBeNull()
   })
 
-  it('khi tryOnEnabled: true → hiển thị link Thử đồ ảo với AI dẫn tới /try-on/p-1', () => {
+  it('khi tryOnEnabled: true → hiển thị link Thử đồ ảo dẫn tới /try-on/p-1', () => {
     renderInfo(makeProduct({ tryOnEnabled: true }))
 
-    expect(screen.getByText('Hỗ trợ Thử đồ ảo AI')).toBeTruthy()
-    const link = screen.getByRole('link', { name: /Thử đồ ảo với AI/i })
+    expect(screen.getByText('Hỗ trợ thử đồ ảo')).toBeTruthy()
+    const link = screen.getByRole('link', { name: /Thử đồ ảo/i })
     expect(link.getAttribute('href')).toBe('/try-on/p-1')
   })
 
-  it('khi tryOnEnabled: false hoặc undefined → không hiển thị Thử đồ ảo với AI', () => {
+  it('khi tryOnEnabled: false hoặc undefined → không hiển thị Thử đồ ảo', () => {
     renderInfo(makeProduct({ tryOnEnabled: false }))
-    expect(screen.queryByRole('link', { name: /Thử đồ ảo với AI/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Thử đồ ảo/i })).toBeNull()
 
     cleanup()
     renderInfo(makeProduct())
-    expect(screen.queryByRole('link', { name: /Thử đồ ảo với AI/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Thử đồ ảo/i })).toBeNull()
   })
 
   it('khi compareAtPrice bằng price (không giảm giá) → không hiển thị giá gạch ngang trùng lặp', () => {

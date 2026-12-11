@@ -221,7 +221,7 @@ const TRYON_DONE_CHUNKS: UIMessageChunk[] = [
   { type: 'finish' },
 ]
 
-describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
+describe('AgentTab — tab trợ lý trong ChatDock', () => {
   it('hiện sẵn ô nhập câu hỏi (không còn nút launcher riêng)', function () {
     renderTab({ config: configFixture() })
 
@@ -232,7 +232,7 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
   it('thiếu cấu hình thì panel báo chưa cấu hình và khóa ô nhập', function () {
     renderTab({})
 
-    expect(screen.getByText('Chưa cấu hình trợ lý AI. Thêm VITE_AI_* vào .env nhé.')).toBeTruthy()
+    expect(screen.getByText('Chưa cấu hình trợ lý. Thêm VITE_AI_* vào .env nhé.')).toBeTruthy()
     const input = screen.getByPlaceholderText('Mô tả món bạn muốn tìm…') as HTMLInputElement
     expect(input.disabled).toBe(true)
   })
@@ -680,11 +680,11 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
 
   it('khách vãng lai (guest) thấy banner nhắc đăng nhập để lưu lịch sử AI', function () {
     renderTab({ config: configFixture() })
-    expect(screen.getByText('Đăng nhập để lưu lại lịch sử tư vấn AI.')).toBeTruthy()
+    expect(screen.getByText('Đăng nhập để lưu lại lịch sử tư vấn.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeTruthy()
   })
 
-  it('click gợi ý hỏi nhanh sẽ gửi luôn câu hỏi cho trợ lý AI', async function () {
+  it('click gợi ý hỏi nhanh sẽ gửi luôn câu hỏi cho trợ lý', async function () {
     const user = userEvent.setup()
     renderTab({
       config: configFixture(),
@@ -711,8 +711,8 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'Đoạn chat mới' })).toBeNull()
-    expect(screen.queryByText('Đăng nhập để lưu lại lịch sử tư vấn AI.')).toBeNull()
-    expect(screen.getByText(/Trợ lý DHMQ AI · Gợi ý phối đồ/)).toBeTruthy()
+    expect(screen.queryByText('Đăng nhập để lưu lại lịch sử tư vấn.')).toBeNull()
+    expect(screen.getByText(/Trợ lý DHMQ · Gợi ý phối đồ/)).toBeTruthy()
   })
 
   describe('đính kèm ảnh', function () {
@@ -886,7 +886,7 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
         user: { id: 'u-1', email: 'buyer@test.com' },
       })
       queryClient.setQueryData(aiConversationsOptions.queryKey, [
-        { id: 'conv-img-1', title: 'Thử đồ ảo với AI', createdAt: '', updatedAt: '' },
+        { id: 'conv-img-1', title: 'Thử đồ ảo', createdAt: '', updatedAt: '' },
       ])
       queryClient.setQueryData(aiMessagesOptions('conv-img-1').queryKey, [
         {

@@ -308,7 +308,7 @@ export default function ProductInfo(props: { product: ProductResponse }) {
                 <Sparkle size={14} weight="fill" />
               </span>
               <p className="truncate text-xs font-bold text-[#17203a] dark:text-sky-100">
-                Hỗ trợ Thử đồ ảo AI
+                Hỗ trợ thử đồ ảo
               </p>
             </div>
             <Link
@@ -319,7 +319,7 @@ export default function ProductInfo(props: { product: ProductResponse }) {
               )}
             >
               <Sparkle size={13} weight="fill" />
-              <span>Thử đồ ảo với AI</span>
+              <span>Thử đồ ảo</span>
             </Link>
           </div>
         )}

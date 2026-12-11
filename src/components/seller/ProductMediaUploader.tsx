@@ -642,11 +642,8 @@ export default function ProductMediaUploader({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold tracking-wider text-[#17203a] uppercase dark:text-white">
-                  Thử đồ ảo AI (Virtual Try-On)
+                  Thử đồ ảo (Virtual Try-On)
                 </h3>
-                <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-extrabold text-blue-700 dark:bg-sky-500/20 dark:text-sky-300">
-                  AI Feature
-                </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 Cho phép khách hàng thử đồ ảo trực tiếp lên ảnh của họ trên trang sản phẩm.
@@ -655,7 +652,7 @@ export default function ProductMediaUploader({
           </div>
 
           <label
-            aria-label="Bật hoặc tắt thử đồ ảo AI cho sản phẩm"
+            aria-label="Bật hoặc tắt thử đồ ảo cho sản phẩm"
             className="relative inline-flex cursor-pointer items-center"
           >
             <input

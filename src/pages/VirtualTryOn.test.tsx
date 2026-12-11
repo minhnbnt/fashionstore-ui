@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import VirtualTryOn from './VirtualTryOn'
 
-import type { DirectTryOnInput, DirectTryOnResult } from '@/lib/ai/vtonClient'
+import type { DirectTryOnInput, DirectTryOnResult, TryOnStatus } from '@/lib/ai/vtonClient'
 import type { ProductResponse } from '@generated/model/productResponse'
 
 const { uploadWithUrlMock, useDetail1Mock } = vi.hoisted(function () {
@@ -74,6 +74,14 @@ function makeImageFile(name = 'person.png', type = 'image/png'): File {
   return new File(['fake-person-image'], name, { type })
 }
 
+function dropPersonFile(file: File) {
+  fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
+    dataTransfer: { files: [file] },
+  })
+}
+
+const CTA_NAME = /Xem thử trên ảnh của tôi/i
+
 beforeEach(function () {
   uploadWithUrlMock.mockReset()
   useDetail1Mock.mockReset()
@@ -90,26 +98,30 @@ afterEach(function () {
   vi.unstubAllGlobals()
 })
 
-describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', function () {
-  it('hiển thị ảnh garment trang phục và vùng kéo-thả ảnh mà không hiển thị tên/giá hay bắt chọn loại trang phục thủ công', function () {
+describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
+  it('hiển thị bố cục 3 cột: trang phục kèm tên/giá, vùng kéo-thả và khung kết quả — không còn chữ AI, badge, số thứ tự hay nút ảnh mẫu', function () {
     renderTryOnPage()
 
-    expect(screen.getByText('1. Trang phục đang thử')).toBeTruthy()
-    expect(screen.queryByText('Áo Sơ Mi Lụa')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Thử đồ ảo' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Trang phục' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Ảnh của bạn' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Kết quả' })).toBeTruthy()
+    expect(screen.getByText('Áo Sơ Mi Lụa')).toBeTruthy()
+    expect(screen.getByText('299.000 ₫')).toBeTruthy()
     expect(screen.getByTestId('tryon-dropzone')).toBeTruthy()
+    expect(screen.queryByText('Dùng ảnh người mẫu')).toBeNull()
+    expect(screen.queryByText('Phòng Thử Đồ Ảo AI')).toBeNull()
+    expect(screen.queryByText('Ảnh Garment chuẩn AI')).toBeNull()
+    expect(screen.queryByText('1. Trang phục đang thử')).toBeNull()
+    expect(screen.queryByText(/AI/)).toBeNull()
     const backLink = screen.getByRole('link', { name: /Quay lại trang sản phẩm/i })
     expect(backLink.getAttribute('href')).toBe('/product/p-1')
-    const startBtn = screen.getByRole('button', {
-      name: /Bắt đầu Thử Đồ Ảo AI/i,
-    }) as HTMLButtonElement
+    const startBtn = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
     expect(startBtn.disabled).toBe(true)
     const mainEl = screen.getByRole('main')
     expect(mainEl.className).toContain('max-w-7xl')
-    expect(mainEl.className).toContain('min-h-[calc(100dvh-2rem)]')
     const productImg = screen.getByAltText('Áo Sơ Mi Lụa')
     expect(productImg.getAttribute('src')).toBe('https://assets.test/garment-p1.png')
-    expect(productImg.className).toContain('max-h-80')
-    expect(productImg.className).toContain('object-contain')
   })
 
   it('sản phẩm chưa bật tryOnEnabled thì hiển thị thông báo và nút quay lại trang sản phẩm', function () {
@@ -120,24 +132,20 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
     })
     renderTryOnPage()
 
-    expect(screen.getByText('Sản phẩm này chưa hỗ trợ Thử đồ ảo AI')).toBeTruthy()
+    expect(screen.getByText('Sản phẩm này chưa hỗ trợ thử đồ ảo')).toBeTruthy()
     const backLink = screen.getByRole('link', { name: /Quay lại trang sản phẩm/i })
     expect(backLink.getAttribute('href')).toBe('/product/p-1')
   })
 
-  it('kéo-thả một file ảnh hợp lệ vào vùng dropzone → hiện ngay ảnh preview và bật nút Bắt đầu Thử Đồ Ảo AI mà không gọi uploadImageWithUrl lên S3', async function () {
+  it('kéo-thả một file ảnh hợp lệ vào vùng dropzone → hiện preview kèm tên file và bật nút Xem thử trên ảnh của tôi mà không gọi uploadImageWithUrl lên S3', async function () {
     renderTryOnPage()
 
-    const dropzone = screen.getByTestId('tryon-dropzone')
-    fireEvent.drop(dropzone, {
-      dataTransfer: { files: [makeImageFile()] },
-    })
+    dropPersonFile(makeImageFile())
 
-    expect(await screen.findByAltText('Ảnh cá nhân của bạn')).toBeTruthy()
+    expect(await screen.findByAltText('Ảnh toàn thân bạn đã chọn')).toBeTruthy()
+    expect(screen.getByText('person.png · 0,0 MB')).toBeTruthy()
     expect(uploadWithUrlMock).not.toHaveBeenCalled()
-    const startBtn = screen.getByRole('button', {
-      name: /Bắt đầu Thử Đồ Ảo AI/i,
-    }) as HTMLButtonElement
+    const startBtn = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
     expect(startBtn.disabled).toBe(false)
   })
 
@@ -149,9 +157,7 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
       dataTransfer: { files: [makeImageFile('note.txt', 'text/plain')] },
     })
     expect(await screen.findByText('Chỉ nhận file ảnh.')).toBeTruthy()
-    const startBtn = screen.getByRole('button', {
-      name: /Bắt đầu Thử Đồ Ảo AI/i,
-    }) as HTMLButtonElement
+    const startBtn = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
     expect(startBtn.disabled).toBe(true)
 
     const bigImage = makeImageFile('big.png', 'image/png')
@@ -163,30 +169,101 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
     expect(startBtn.disabled).toBe(true)
   })
 
-  it('bấm Bắt đầu Thử Đồ Ảo AI → hiện trạng thái chờ kèm thanh progressbar và các bước tiến trình khi runTryOn đang chạy', async function () {
-    const runTryOnMock = vi.fn(function () {
+  it('bấm Xem thử trên ảnh của tôi → khi máy chủ xếp hàng (status pending) hiện vị trí hàng đợi và ETA, không có progressbar giả', async function () {
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      const status: TryOnStatus = {
+        stage: 'pending',
+        position: 2,
+        size: 5,
+        eta: 31,
+        progress: null,
+        stepDesc: null,
+      }
+      if (input.onStatus !== undefined) {
+        input.onStatus(status)
+      }
       return new Promise<DirectTryOnResult>(function () {
-        // giữ pending để kiểm tra UI loading
+        // giữ pending để kiểm tra UI chờ
       })
     })
     const user = userEvent.setup()
     renderTryOnPage({ runTryOn: runTryOnMock })
 
-    fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
-      dataTransfer: { files: [makeImageFile()] },
-    })
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
 
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Thử Đồ Ảo AI/i }))
-    expect(await screen.findByText('Đang tạo ảnh thử đồ, chờ chút nhé…')).toBeTruthy()
-    const progressBar = screen.getByRole('progressbar', {
-      name: 'Tiến trình tạo ảnh thử đồ AI',
-    }) as HTMLProgressElement
-    expect(progressBar).toBeTruthy()
-    expect(Number(progressBar.getAttribute('value'))).toBeGreaterThan(0)
-    expect(screen.getByText(/Phân tích dáng người & tư thế ảnh cá nhân/)).toBeTruthy()
+    expect(await screen.findByText('Đang xếp hàng chờ xử lý…')).toBeTruthy()
+    expect(screen.getByText(/vị trí 2\/5/)).toBeTruthy()
+    expect(screen.getByText('≈ 31 giây')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByText('Đang xử lý — không cần bấm lại nút này.')).toBeTruthy()
+    const ctaDuringLoading = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
+    expect(ctaDuringLoading.disabled).toBe(true)
   })
 
-  it('khi runTryOn trả về kết quả → truyền đúng tham số, hiện Ảnh kết quả thử đồ, hỗ trợ So sánh Trước / Sau, Phóng to ảnh và Tải ảnh về máy', async function () {
+  it('khi máy chủ xử lý (status generating) hiện progressbar thật kèm nhãn bước và ETA, không có progress_data thì ẩn progressbar', async function () {
+    const statuses: TryOnStatus[] = [
+      { stage: 'pending', position: 1, size: 3, eta: 8, progress: null, stepDesc: null },
+      {
+        stage: 'generating',
+        position: null,
+        size: null,
+        eta: 12,
+        progress: 0.42,
+        stepDesc: 'Ghép trang phục',
+      },
+    ]
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      for (const status of statuses) {
+        if (input.onStatus !== undefined) {
+          input.onStatus(status)
+        }
+      }
+      return new Promise<DirectTryOnResult>(function () {})
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(await screen.findByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
+    const progressBar = screen.getByRole('progressbar', {
+      name: 'Tiến trình tạo ảnh thử đồ',
+    }) as HTMLProgressElement
+    expect(Number(progressBar.getAttribute('value'))).toBe(42)
+    expect(Number(progressBar.getAttribute('max'))).toBe(100)
+    expect(screen.getByText('Ghép trang phục — 42%')).toBeTruthy()
+    expect(screen.getByText('còn ≈ 12 giây')).toBeTruthy()
+  })
+
+  it('status generating không mang progress_data → chỉ spinner với ETA, không render progressbar rỗng', async function () {
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      const status: TryOnStatus = {
+        stage: 'generating',
+        position: null,
+        size: null,
+        eta: 20,
+        progress: null,
+        stepDesc: null,
+      }
+      if (input.onStatus !== undefined) {
+        input.onStatus(status)
+      }
+      return new Promise<DirectTryOnResult>(function () {})
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(await screen.findByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByText('còn ≈ 20 giây')).toBeTruthy()
+  })
+
+  it('khi runTryOn trả về kết quả → truyền đúng tham số, hiện ảnh kết quả, chuyển Kết quả/Ảnh gốc bằng segmented, Tải ảnh xuống và Thử với ảnh khác', async function () {
     const runTryOnMock = vi.fn().mockResolvedValue({
       objectUrl: 'blob:https://assets.test/tryon-res',
       blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
@@ -199,39 +276,45 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
     renderTryOnPage({ runTryOn: runTryOnMock })
 
     const personFile = makeImageFile()
-    fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
-      dataTransfer: { files: [personFile] },
-    })
+    dropPersonFile(personFile)
 
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Thử Đồ Ảo AI/i }))
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
 
-    expect(runTryOnMock).toHaveBeenCalledWith({
-      personFile,
-      garmentImageUrl: 'https://assets.test/garment-p1.png',
-      mode: 'top',
-      vtonUrl: undefined,
-    })
+    expect(runTryOnMock).toHaveBeenCalledTimes(1)
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.personFile).toBe(personFile)
+    expect(callArg.garmentImageUrl).toBe('https://assets.test/garment-p1.png')
+    expect(callArg.mode).toBe('top')
+    expect(callArg.vtonUrl).toBeUndefined()
+    expect(typeof callArg.onStatus).toBe('function')
 
-    const resultImg = (await screen.findByAltText('Ảnh kết quả thử đồ')) as HTMLImageElement
+    const resultImg = (await screen.findByAltText('Ảnh kết quả mặc thử')) as HTMLImageElement
     expect(resultImg.getAttribute('src')).toBe('blob:https://assets.test/tryon-res')
 
-    // Bật So sánh Trước / Sau
-    const compareBtn = screen.getByRole('button', { name: /So sánh Trước \/ Sau/i })
-    await user.click(compareBtn)
-    expect(screen.getByText('Ảnh gốc của bạn')).toBeTruthy()
-    expect(screen.getByText('Kết quả mặc thử AI')).toBeTruthy()
+    // Segmented Kết quả / Ảnh gốc
+    const segResult = screen.getByRole('button', { name: 'Kết quả' })
+    const segOriginal = screen.getByRole('button', { name: 'Ảnh gốc' })
+    expect(segResult.getAttribute('aria-pressed')).toBe('true')
+    expect(segOriginal.getAttribute('aria-pressed')).toBe('false')
+    await user.click(segOriginal)
+    const originalImg = (await screen.findByAltText('Ảnh gốc bạn đã tải lên')) as HTMLImageElement
+    expect(originalImg.getAttribute('src')).toMatch(/^blob:/)
+    expect(segOriginal.getAttribute('aria-pressed')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Kết quả' }))
+    expect(screen.getByAltText('Ảnh kết quả mặc thử')).toBeTruthy()
 
-    // Phóng to ảnh
-    const zoomBtn = screen.getByRole('button', { name: /Phóng to ảnh/i })
-    await user.click(zoomBtn)
-    expect(await screen.findByAltText('Ảnh kết quả thử đồ (phóng to)')).toBeTruthy()
-
-    // Tải ảnh về máy
-    const downloadBtn = screen.getByRole('button', { name: /Tải ảnh về máy/i })
-    await user.click(downloadBtn)
+    // Tải ảnh xuống
+    await user.click(screen.getByRole('button', { name: /Tải ảnh xuống/i }))
     await waitFor(function () {
       expect(clickSpy).toHaveBeenCalledTimes(1)
     })
+
+    // Thử với ảnh khác → quay về dropzone, mất kết quả
+    await user.click(screen.getByRole('button', { name: /Thử với ảnh khác/i }))
+    expect(screen.getByTestId('tryon-dropzone')).toBeTruthy()
+    expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
+    const ctaAfterReset = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
+    expect(ctaAfterReset.disabled).toBe(true)
   })
 
   it('khi sản phẩm có nhiều ảnh Garment → hiển thị danh sách mẫu trang phục và gửi đúng garmentImageUrl của mẫu đã chọn cho runTryOn', async function () {
@@ -268,6 +351,7 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
 
     const productImg = screen.getByAltText('Áo Sơ Mi Lụa')
     expect(productImg.getAttribute('src')).toBe('https://assets.test/garment-white.png')
+    expect(screen.getByText('2 ảnh')).toBeTruthy()
 
     const thumb1 = screen.getByRole('button', { name: 'Chọn mẫu trang phục 1' })
     const thumb2 = screen.getByRole('button', { name: 'Chọn mẫu trang phục 2' })
@@ -281,34 +365,39 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
     expect(thumb1.getAttribute('aria-pressed')).toBe('false')
 
     const personFile = makeImageFile()
-    fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
-      dataTransfer: { files: [personFile] },
-    })
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Thử Đồ Ảo AI/i }))
+    dropPersonFile(personFile)
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
 
-    expect(runTryOnMock).toHaveBeenCalledWith({
-      personFile,
-      garmentImageUrl: 'https://assets.test/garment-black.png',
-      mode: 'top',
-      vtonUrl: undefined,
-    })
+    expect(runTryOnMock).toHaveBeenCalledTimes(1)
+    const callArgBlack = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArgBlack.personFile).toBe(personFile)
+    expect(callArgBlack.garmentImageUrl).toBe('https://assets.test/garment-black.png')
+    expect(callArgBlack.mode).toBe('top')
+    expect(callArgBlack.vtonUrl).toBeUndefined()
+    expect(typeof callArgBlack.onStatus).toBe('function')
   })
 
-  it('khi runTryOn reject lỗi → hiển thị thông báo lỗi role="alert" và thoát trạng thái loading', async function () {
+  it('khi runTryOn reject lỗi → hiển thị panel lỗi role="alert" kèm nút Thử lại chạy lại được', async function () {
     const runTryOnMock = vi
       .fn()
-      .mockRejectedValue(new Error('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'))
+      .mockRejectedValueOnce(new Error('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'))
+      .mockResolvedValueOnce({
+        objectUrl: 'blob:https://assets.test/tryon-retry',
+        blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+      })
     const user = userEvent.setup()
     renderTryOnPage({ runTryOn: runTryOnMock })
 
-    fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
-      dataTransfer: { files: [makeImageFile()] },
-    })
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Thử Đồ Ảo AI/i }))
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
 
     const alertEl = await screen.findByRole('alert')
     expect(alertEl.textContent).toContain('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')
-    expect(screen.queryByText('Đang tạo ảnh thử đồ, chờ chút nhé…')).toBeNull()
+    expect(screen.queryByText('Đang tạo ảnh thử đồ…')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /Thử lại/i }))
+    expect(await screen.findByAltText('Ảnh kết quả mặc thử')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('thu hồi cả blob URL ảnh cá nhân lẫn blob URL ảnh kết quả khi unmount trang', async function () {
@@ -320,15 +409,13 @@ describe('VirtualTryOn — Trang Phòng Thử Đồ Ảo AI (/try-on/:id)', func
     const user = userEvent.setup()
     const rendered = renderTryOnPage({ runTryOn: runTryOnMock })
 
-    fireEvent.drop(screen.getByTestId('tryon-dropzone'), {
-      dataTransfer: { files: [makeImageFile()] },
-    })
-    const previewImg = (await screen.findByAltText('Ảnh cá nhân của bạn')) as HTMLImageElement
+    dropPersonFile(makeImageFile())
+    const previewImg = (await screen.findByAltText('Ảnh toàn thân bạn đã chọn')) as HTMLImageElement
     const previewBlobUrl = previewImg.getAttribute('src') ?? ''
     expect(previewBlobUrl.startsWith('blob:')).toBe(true)
 
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Thử Đồ Ảo AI/i }))
-    await screen.findByAltText('Ảnh kết quả thử đồ')
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+    await screen.findByAltText('Ảnh kết quả mặc thử')
 
     revokeSpy.mockClear()
     rendered.unmount()

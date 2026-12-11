@@ -10,16 +10,72 @@ export interface VtonConfig {
   vtonUrl: string
 }
 
+export interface TryOnStatus {
+  stage: 'pending' | 'generating'
+  position: number | null
+  size: number | null
+  eta: number | null
+  progress: number | null
+  stepDesc: string | null
+}
+
 export interface DirectTryOnInput {
   personFile: File
   garmentImageUrl: string
   mode: TryOnMode
   vtonUrl?: string
+  onStatus?: (status: TryOnStatus) => void
 }
 
 export interface DirectTryOnResult {
   objectUrl: string
   blob: Blob
+}
+
+// Event status của @gradio/client (đủ shape để map, không cần import type nội bộ)
+interface GradioStatusEvent {
+  stage: 'pending' | 'error' | 'complete' | 'generating' | 'streaming'
+  position?: number
+  size?: number
+  eta?: number
+  progress_data?: { progress: number | null; desc: string | null }[]
+}
+
+// Map event status của Gradio sang TryOnStatus cho UI; trả về null với
+// stage không cần hiển thị (complete/streaming) — complete do luồng kết thúc xử lý.
+function statusFromGradio(msg: GradioStatusEvent): TryOnStatus | null {
+  if (msg.stage !== 'pending' && msg.stage !== 'generating') {
+    return null
+  }
+  const status: TryOnStatus = {
+    stage: msg.stage,
+    position: null,
+    size: null,
+    eta: null,
+    progress: null,
+    stepDesc: null,
+  }
+  if (typeof msg.position === 'number') {
+    status.position = msg.position
+  }
+  if (typeof msg.size === 'number') {
+    status.size = msg.size
+  }
+  if (typeof msg.eta === 'number') {
+    status.eta = msg.eta
+  }
+  if (msg.stage === 'generating') {
+    const entry = msg.progress_data?.[0]
+    if (entry !== undefined && entry !== null) {
+      if (typeof entry.progress === 'number') {
+        status.progress = entry.progress
+      }
+      if (typeof entry.desc === 'string' && entry.desc.trim() !== '') {
+        status.stepDesc = entry.desc
+      }
+    }
+  }
+  return status
 }
 
 export function readVtonConfig(): VtonConfig {
@@ -162,11 +218,26 @@ export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTry
     const app = await Client.connect(targetUrl, {
       headers: authHeaders,
     })
-    const prediction = await app.predict('/process_images', {
+    // submit() thay vì predict() để nhận được stream event status (hàng đợi,
+    // ETA, progress do server publish qua gr.Progress) kèm event data cuối.
+    const submission = app.submit('/process_images', {
       images: [input.personFile, garmentFile],
       mode: input.mode,
     })
-    resultUrl = extractGradioGalleryUrl(prediction.data, targetUrl)
+    for await (const message of submission) {
+      if (message.type === 'status') {
+        if (message.stage === 'error') {
+          throw new Error('Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.')
+        }
+        const status = statusFromGradio(message)
+        if (status !== null && input.onStatus !== undefined) {
+          input.onStatus(status)
+        }
+      }
+      if (message.type === 'data') {
+        resultUrl = extractGradioGalleryUrl(message.data, targetUrl)
+      }
+    }
   } catch {
     throw new Error('Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.')
   }

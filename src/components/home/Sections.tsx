@@ -295,8 +295,8 @@ export function Editorial() {
           Tối giản phom dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
         </h2>
         <p className="mt-3 max-w-[55ch] leading-relaxed text-zinc-600 dark:text-zinc-300">
-          Thiết kế ứng dụng dễ mặc mỗi ngày, tích hợp trợ lý AI và phòng thử đồ ảo giúp bạn chọn
-          đúng phong cách trước khi đặt mua.
+          Thiết kế ứng dụng dễ mặc mỗi ngày, tích hợp trợ lý mua sắm và phòng thử đồ ảo giúp bạn
+          chọn đúng phong cách trước khi đặt mua.
         </p>
         <div className="mt-6 grid grid-cols-3 gap-3 text-center">
           <div className="rounded-3xl border border-sky-100 bg-white/70 p-4 dark:border-white/10 dark:bg-white/5">
