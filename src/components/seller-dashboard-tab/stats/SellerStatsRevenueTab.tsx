@@ -127,7 +127,11 @@ export default function SellerStatsRevenueTab({ shopId }: Props) {
     { period },
     { query: { enabled: isEnabled } },
   )
-  const categoryQuery = useGetRevenueByCategory(shopId, { query: { enabled: isEnabled } })
+  const categoryQuery = useGetRevenueByCategory(
+    shopId,
+    { from: queryFrom, to: queryTo },
+    { query: { enabled: isEnabled } },
+  )
   const paymentQuery = useGetRevenueByPayment(shopId, { query: { enabled: isEnabled } })
   const summaryQuery = useGetOrderStatusSummary(
     shopId,
