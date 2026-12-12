@@ -88,6 +88,10 @@ export default defineConfig({
               name: 'ai-vendor',
               test: /node_modules[\\/]ai[\\/]/,
             },
+            {
+              name: 'class-vendor',
+              test: /node_modules[\\/](tailwind-merge|clsx)[\\/]/,
+            },
           ],
         },
       },

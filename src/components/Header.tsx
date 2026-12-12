@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { useListCategories } from '@generated/endpoints/categories/categories'
-import { useMyConversations } from '@generated/endpoints/chat/chat'
 import { useMine } from '@generated/endpoints/shops/shops'
 import { useMe } from '@generated/endpoints/users/users'
 import {
+  Bell,
   Camera,
   ChatCircleDots,
   Heart,
@@ -47,10 +47,19 @@ import { useMenuDisclosure } from '../hooks/useMenuDisclosure'
 import { useSessionQuery } from '../hooks/useSession'
 import { useWishlist } from '../hooks/useWishlist'
 import { getDefaultPathForRole, getRoleFromSession } from '../lib/auth'
-import NotificationBell from './NotificationBell'
 import UserAvatar from './UserAvatar'
 
 import type { CategoryResponse } from '@generated/model/categoryResponse'
+
+// Chuông thông báo (kèm polling 30s + websocket) tải lười, chỉ khi đã đăng nhập.
+const NotificationBell = lazy(function () {
+  return import('./NotificationBell')
+})
+
+// Badge tin nhắn chưa đọc tải lười cùng endpoint chat khỏi bundle chính.
+const ChatUnreadBadge = lazy(function () {
+  return import('./chat/ChatUnreadBadge')
+})
 
 function desktopNavLinkClass(active: boolean): string {
   if (active) {
@@ -243,25 +252,6 @@ export default function Header() {
     sellerChannelPath = '/shop'
   }
 
-  const convQuery = useMyConversations({
-    query: {
-      enabled: isLoggedIn,
-    },
-  })
-  let totalUnread = 0
-  if (convQuery.data !== undefined) {
-    const convList = takeData(convQuery.data)
-    if (Array.isArray(convList)) {
-      totalUnread = convList.reduce(function (sum, conv) {
-        return sum + (conv.unreadCount ?? 0)
-      }, 0)
-    }
-  }
-  let unreadBadgeText = String(totalUnread)
-  if (totalUnread > 99) {
-    unreadBadgeText = '99+'
-  }
-
   function closeMobileNav() {
     setMobileNavOpen(false)
   }
@@ -428,19 +418,29 @@ export default function Header() {
               )}
             >
               <ChatCircleDots size={20} />
-              {isLoggedIn && totalUnread > 0 && (
-                <span
-                  id="header-messages-badge"
-                  data-testid="header-messages-badge"
-                  className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-extrabold text-white tabular-nums shadow"
-                >
-                  {unreadBadgeText}
-                </span>
+              {isLoggedIn && (
+                <Suspense fallback={null}>
+                  <ChatUnreadBadge />
+                </Suspense>
               )}
             </Link>
 
             {/* Notification Bell */}
-            <NotificationBell categories={['ORDER', 'ACTIVITY']} />
+            {isLoggedIn && (
+              <Suspense
+                fallback={
+                  <span
+                    aria-hidden="true"
+                    data-testid="notification-bell-fallback"
+                    className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 dark:text-zinc-500"
+                  >
+                    <Bell size={20} />
+                  </span>
+                }
+              >
+                <NotificationBell categories={['ORDER', 'ACTIVITY']} />
+              </Suspense>
+            )}
 
             {/* Cart link */}
             <Link
@@ -670,10 +670,10 @@ export default function Header() {
                   <ChatCircleDots size={16} />
                 </span>
                 <span>Tin nhắn</span>
-                {isLoggedIn && totalUnread > 0 && (
-                  <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
-                    {unreadBadgeText}
-                  </span>
+                {isLoggedIn && (
+                  <Suspense fallback={null}>
+                    <ChatUnreadBadge placement="inline" />
+                  </Suspense>
                 )}
               </Link>
               <Link
