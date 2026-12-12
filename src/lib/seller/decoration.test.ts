@@ -57,6 +57,8 @@ describe('safeBannerLink', () => {
     expect(safeBannerLink(' JavaScript:alert(1)')).toBe('')
     expect(safeBannerLink('data:text/html,hi')).toBe('')
     expect(safeBannerLink('//evil.example')).toBe('')
+    expect(safeBannerLink('/\u005cevil.example')).toBe('')
+    expect(safeBannerLink('/\t/evil.example')).toBe('')
     expect(safeBannerLink('ftp://x')).toBe('')
     expect(safeBannerLink(undefined)).toBe('')
   })

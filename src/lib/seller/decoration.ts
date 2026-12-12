@@ -27,6 +27,15 @@ export function safeBannerLink(raw: string | null | undefined): string {
   if (link === '') {
     return ''
   }
+  // Backslash và ký tự điều khiển/tab/newline chèn giữa bị trình duyệt chuẩn hoá
+  // thành '/' hoặc xoá bỏ, có thể biến '/\host' thành '//host' — chặn từ đầu.
+  const hasForbiddenChar = link.split('').some(function (ch) {
+    const code = ch.charCodeAt(0)
+    return code <= 32 || code === 127
+  })
+  if (hasForbiddenChar || link.includes('\u005c')) {
+    return ''
+  }
   if (link.startsWith('/')) {
     if (link.startsWith('//')) {
       return ''
