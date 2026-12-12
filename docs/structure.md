@@ -25,7 +25,8 @@ fashionstore-ui/
 │   │   ├── shop/          # ShopKycRegistrationModal (+ ShopRegistrationModal alias)
 │   │   ├── shop-storefront/ # khối storefront trang shop công khai
 │   │   ├── common/        # LocationAddressSelector
-│   │   ├── ui/            # nút/badge/editor/sonner.tsx dùng chung; con: charts/ (barrel index.ts)
+│   │   ├── ui/            # nút/badge/editor/sonner.tsx dùng chung; con: charts/ (barrel index.ts),
+│   │   │                  #   dashboard/ (KPI, biểu đồ kỳ, hàng đợi việc... dùng chung admin + shop)
 │   │   └── UserAvatar.tsx # avatar marble sinh từ tên
 │   ├── hooks/             # useSession (queryOptions), useAuthMutations, useTheme
 │   ├── lib/               # dùng chung: auth, format, pagination, searchFilters (+test cạnh file)
