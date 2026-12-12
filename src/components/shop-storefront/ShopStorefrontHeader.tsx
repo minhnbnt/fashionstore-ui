@@ -148,11 +148,11 @@ export default function ShopStorefrontHeader({
       </div>
 
       {/* Main Info Card */}
-      <div className="relative px-6 pt-3 pb-4">
+      <div className="relative px-6 pb-4">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           {/* Avatar and Basic Details */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <div className="relative -mt-16 h-28 w-28 shrink-0 overflow-hidden rounded-full shadow-xl ring-4 ring-white dark:ring-[#11182a]">
+            <div className="relative -mt-14 h-28 w-28 shrink-0 overflow-hidden rounded-full shadow-xl ring-4 ring-white dark:ring-[#11182a]">
               {hasLogo && !logoFailed && (
                 <img
                   src={logoSrc}
@@ -171,7 +171,7 @@ export default function ShopStorefrontHeader({
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 pt-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-extrabold tracking-tight text-[#17203a] sm:text-2xl dark:text-white">
                   {shop.name}

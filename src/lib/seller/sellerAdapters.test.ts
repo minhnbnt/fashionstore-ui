@@ -514,6 +514,30 @@ describe('shopProfile', () => {
     expect(profile.city).toBe('')
     expect(profile.returnPolicy).toBe('Đổi trả miễn phí trong 7 ngày')
   })
+
+  it('giữ logoUploadId/bannerUploadId, URL rỗng thành chuỗi rỗng, map CORPORATE và clamp daysToShip', () => {
+    const shop: ShopResponse = {
+      id: 's2',
+      name: 'Corp Shop',
+      slug: 'corp-shop',
+      description: 'Desc',
+      logoUrl: undefined,
+      logoUploadId: 'logo-uuid-1',
+      bannerUrl: 'https://cdn.example.com/banner.webp',
+      bannerUploadId: 'banner-uuid-2',
+      status: 'APPROVED',
+      processingDays: 7,
+      sellerType: 'CORPORATE',
+      kycStatus: 'PENDING_REVIEW',
+    }
+    const profile = shopProfile(shop)
+    expect(profile.logoUrl).toBe('')
+    expect(profile.logoUploadId).toBe('logo-uuid-1')
+    expect(profile.bannerUrl).toBe('https://cdn.example.com/banner.webp')
+    expect(profile.bannerUploadId).toBe('banner-uuid-2')
+    expect(profile.businessType).toBe('BUSINESS')
+    expect(profile.daysToShip).toBe(2)
+  })
 })
 
 import type { ReviewItem } from '@/types/seller/reviews'
