@@ -100,10 +100,21 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     }
   }, [])
 
+  // Xoá kết quả cũ mỗi khi ảnh người dùng thay đổi/mất đi — tránh hiện
+  // kết quả của ảnh trước cho ảnh mới chưa chạy lại.
+  function clearResultImage() {
+    revokeBlobUrl(resultImageUrlRef.current)
+    resultImageUrlRef.current = null
+    setResultImageUrl(null)
+    setResultView('result')
+    setTryOnError(null)
+  }
+
   function clearPersonImage() {
     revokeBlobUrl(personPreviewUrlRef.current)
     personPreviewUrlRef.current = null
     setPersonImage(null)
+    clearResultImage()
   }
 
   function processSelectedFile(file: File | undefined) {
@@ -113,6 +124,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     if (file.type.startsWith('image/') === false) {
       revokeBlobUrl(personPreviewUrlRef.current)
       personPreviewUrlRef.current = null
+      clearResultImage()
       setPersonImage({
         previewUrl: null,
         status: 'error',
@@ -123,6 +135,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     if (file.size > MAX_IMAGE_BYTES) {
       revokeBlobUrl(personPreviewUrlRef.current)
       personPreviewUrlRef.current = null
+      clearResultImage()
       setPersonImage({
         previewUrl: null,
         status: 'error',
@@ -288,17 +301,24 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
         loadingSub = 'Máy chủ đang xử lý yêu cầu khác, giữ nguyên trang này nhé.'
       }
       if (tryOnStatus.eta !== null) {
-        etaText = '≈ ' + tryOnStatus.eta + ' giây'
+        etaText = '≈ ' + Math.round(tryOnStatus.eta) + ' giây'
       }
     }
     if (tryOnStatus.stage === 'generating') {
       loadingTitle = 'Đang tạo ảnh thử đồ…'
       if (tryOnStatus.eta !== null) {
         loadingSub = 'Sắp xong rồi, giữ nguyên trang này nhé.'
-        etaText = 'còn ≈ ' + tryOnStatus.eta + ' giây'
+        etaText = 'còn ≈ ' + Math.round(tryOnStatus.eta) + ' giây'
       }
       if (tryOnStatus.progress !== null) {
-        progressPct = Math.round(tryOnStatus.progress * 100)
+        let pct = Math.round(tryOnStatus.progress * 100)
+        if (pct > 100) {
+          pct = 100
+        }
+        if (pct < 0) {
+          pct = 0
+        }
+        progressPct = pct
         let prefix = ''
         if (tryOnStatus.stepDesc !== null) {
           prefix = tryOnStatus.stepDesc + ' — '

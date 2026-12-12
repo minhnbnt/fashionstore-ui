@@ -423,4 +423,100 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(revokeSpy).toHaveBeenCalledWith(previewBlobUrl)
     expect(revokeSpy).toHaveBeenCalledWith('blob:https://assets.test/tryon-unmount')
   })
+
+  it('đổi ảnh mới sau khi đã có kết quả → xoá kết quả cũ, hiện preview ảnh mới và khung kết quả về trống', async function () {
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-stale',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+    expect(await screen.findByAltText('Ảnh kết quả mặc thử')).toBeTruthy()
+
+    dropPersonFile(makeImageFile('person-2.png'))
+
+    expect(await screen.findByText('person-2.png · 0,0 MB')).toBeTruthy()
+    expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
+    expect(screen.getByText('Chưa có ảnh kết quả')).toBeTruthy()
+  })
+
+  it('xoá ảnh khi đang xem tab Ảnh gốc → khung kết quả không bị trống trơn mà về trạng thái trống', async function () {
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-del',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+    expect(await screen.findByAltText('Ảnh kết quả mặc thử')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Ảnh gốc' }))
+    expect(await screen.findByAltText('Ảnh gốc bạn đã tải lên')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Xoá ảnh cá nhân' }))
+
+    expect(screen.getByText('Chưa có ảnh kết quả')).toBeTruthy()
+    expect(screen.queryByAltText('Ảnh gốc bạn đã tải lên')).toBeNull()
+    expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
+  })
+
+  it('status generating có progress vượt 100% và ETA thập phân → kẹp progress về 100 và làm tròn ETA', async function () {
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      const status: TryOnStatus = {
+        stage: 'generating',
+        position: null,
+        size: null,
+        eta: 12.6,
+        progress: 1.42,
+        stepDesc: 'Ghép trang phục',
+      }
+      if (input.onStatus !== undefined) {
+        input.onStatus(status)
+      }
+      return new Promise<DirectTryOnResult>(function () {})
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(await screen.findByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
+    const progressBar = screen.getByRole('progressbar', {
+      name: 'Tiến trình tạo ảnh thử đồ',
+    }) as HTMLProgressElement
+    expect(Number(progressBar.getAttribute('value'))).toBe(100)
+    expect(screen.getByText('Ghép trang phục — 100%')).toBeTruthy()
+    expect(screen.getByText('còn ≈ 13 giây')).toBeTruthy()
+  })
+
+  it('status pending có ETA thập phân → làm tròn ETA trong badge chờ', async function () {
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      const status: TryOnStatus = {
+        stage: 'pending',
+        position: 2,
+        size: 5,
+        eta: 30.6,
+        progress: null,
+        stepDesc: null,
+      }
+      if (input.onStatus !== undefined) {
+        input.onStatus(status)
+      }
+      return new Promise<DirectTryOnResult>(function () {})
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(await screen.findByText('Đang xếp hàng chờ xử lý…')).toBeTruthy()
+    expect(screen.getByText('≈ 31 giây')).toBeTruthy()
+  })
 })
