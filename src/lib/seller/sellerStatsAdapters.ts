@@ -1,24 +1,18 @@
 import type {
-  AlertData,
   CustomerAnalyticsData,
-  DashboardData,
   OrderStatusSummaryData,
   PerformanceData,
   ProductAnalyticsItem,
   RevenueCategoryItem,
   RevenueChartPoint,
-  RevenuePaymentItem,
   TopCustomerItem,
 } from '@/types/seller'
-import type { AlertResponse } from '@generated/model/alertResponse'
 import type { CustomerStatsResponse } from '@generated/model/customerStatsResponse'
 import type { DailyRevenueResponse } from '@generated/model/dailyRevenueResponse'
 import type { OrderStatusSummaryResponse } from '@generated/model/orderStatusSummaryResponse'
 import type { Point } from '@generated/model/point'
 import type { ProductStatsResponse } from '@generated/model/productStatsResponse'
 import type { RevenueByCategoryResponse } from '@generated/model/revenueByCategoryResponse'
-import type { RevenueByPaymentResponse } from '@generated/model/revenueByPaymentResponse'
-import type { ShopDashboardResponse } from '@generated/model/shopDashboardResponse'
 import type { ShopPerformanceResponse } from '@generated/model/shopPerformanceResponse'
 import type { TopCustomerResponse } from '@generated/model/topCustomerResponse'
 
@@ -32,35 +26,6 @@ function clamp(value: number, min: number, max: number): number {
   return value
 }
 
-function calculateChangePercent(current: number, previous: number): number {
-  if (previous === 0) {
-    if (current > 0) {
-      return 100
-    }
-    return 0
-  }
-  const percent = ((current - previous) / previous) * 100
-  return Math.round(percent * 10) / 10
-}
-
-export function dashboardData(res?: ShopDashboardResponse | null): DashboardData {
-  const todayRevenue = res?.todayRevenue ?? 0
-  const yesterdayRevenue = res?.yesterdayRevenue ?? 0
-  const todayOrders = res?.todayOrders ?? 0
-  const yesterdayOrders = res?.yesterdayOrders ?? 0
-
-  return {
-    todayRevenue,
-    todayOrders,
-    pendingOrders: res?.pendingOrders ?? 0,
-    shopVisits: res?.shopVisits ?? 0,
-    yesterdayRevenue,
-    yesterdayOrders,
-    revenueChangePercent: calculateChangePercent(todayRevenue, yesterdayRevenue),
-    ordersChangeCount: todayOrders - yesterdayOrders,
-  }
-}
-
 export function performanceData(res?: ShopPerformanceResponse | null): PerformanceData {
   return {
     chatResponseRate: clamp(res?.chatResponseRate ?? 0, 0, 1),
@@ -68,35 +33,6 @@ export function performanceData(res?: ShopPerformanceResponse | null): Performan
     onTimeDeliveryRate: clamp(res?.onTimeDeliveryRate ?? 0, 0, 1),
     avgRating: clamp(res?.avgRating ?? 0, 0, 5),
   }
-}
-
-function normalizeSeverity(severity: string | undefined): 'INFO' | 'WARNING' | 'DANGER' {
-  if (severity === 'WARNING') {
-    return 'WARNING'
-  }
-  if (severity === 'DANGER') {
-    return 'DANGER'
-  }
-  return 'INFO'
-}
-
-export function alertItems(alerts?: AlertResponse[] | null): AlertData[] {
-  if (alerts === null || alerts === undefined) {
-    return []
-  }
-  const result: AlertData[] = []
-  for (const item of alerts) {
-    const count = item.count ?? 0
-    if (count > 0) {
-      result.push({
-        type: item.type ?? '',
-        message: item.message ?? '',
-        count,
-        severity: normalizeSeverity(item.severity),
-      })
-    }
-  }
-  return result
 }
 
 export function revenueChartPoints(
@@ -152,19 +88,6 @@ export function revenueCategoryItems(
       percentage,
     }
   })
-}
-
-export function revenuePaymentItems(
-  list?: RevenueByPaymentResponse[] | null,
-): RevenuePaymentItem[] {
-  if (list === null || list === undefined) {
-    return []
-  }
-  return list.map((item) => ({
-    paymentMethod: item.paymentMethod ?? '',
-    revenue: item.revenue ?? 0,
-    orderCount: item.orderCount ?? 0,
-  }))
 }
 
 export function orderStatusSummaryData(

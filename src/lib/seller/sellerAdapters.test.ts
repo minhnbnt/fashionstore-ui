@@ -448,6 +448,38 @@ describe('decoration adapter', () => {
     expect(parsed[0]?.videoUrl).toBe('https://s3.test/decoration/shop-intro.mp4')
   })
 
+  it('giu uploadId cua slide, videoUploadId va categoryId qua vong tron', () => {
+    const full: DecorationBlock[] = [
+      {
+        id: 'b-s',
+        type: 'BANNER_SLIDER',
+        title: 'Slider',
+        enabled: true,
+        banners: [{ id: 's1', uploadId: 'up-1', imageUrl: 'https://s3.test/a.jpg' }],
+      },
+      { id: 'b-v', type: 'VIDEO', title: 'V', enabled: true, videoUploadId: 'up-v' },
+      {
+        id: 'b-c',
+        type: 'PRODUCT_COLLECTION',
+        title: 'Áo',
+        enabled: true,
+        collectionType: 'CUSTOM',
+        categoryId: 'cat-1',
+      },
+    ]
+    const parsed = decorationBlocks({ draft: decorationDraftJson(full) })
+    expect(parsed[0]?.banners?.[0]?.uploadId).toBe('up-1')
+    expect(parsed[1]?.videoUploadId).toBe('up-v')
+    expect(parsed[2]?.categoryId).toBe('cat-1')
+  })
+
+  it('ban nhap rong thi dung layout da xuat ban', () => {
+    const layout = decorationDraftJson([
+      { id: 'b-1', type: 'CATEGORY_GRID', title: 'Danh mục', enabled: true },
+    ])
+    expect(decorationBlocks({ layout, draft: '' })[0]?.id).toBe('b-1')
+  })
+
   it('JSON loi thi tra mang rong', () => {
     expect(decorationBlocks({ draft: '{khong phai json' })).toEqual([])
     expect(decorationBlocks(undefined)).toEqual([])
@@ -481,6 +513,30 @@ describe('shopProfile', () => {
     expect(profile.isVerified).toBe(true)
     expect(profile.city).toBe('')
     expect(profile.returnPolicy).toBe('Đổi trả miễn phí trong 7 ngày')
+  })
+
+  it('giữ logoUploadId/bannerUploadId, URL rỗng thành chuỗi rỗng, map CORPORATE và clamp daysToShip', () => {
+    const shop: ShopResponse = {
+      id: 's2',
+      name: 'Corp Shop',
+      slug: 'corp-shop',
+      description: 'Desc',
+      logoUrl: undefined,
+      logoUploadId: 'logo-uuid-1',
+      bannerUrl: 'https://cdn.example.com/banner.webp',
+      bannerUploadId: 'banner-uuid-2',
+      status: 'APPROVED',
+      processingDays: 7,
+      sellerType: 'CORPORATE',
+      kycStatus: 'PENDING_REVIEW',
+    }
+    const profile = shopProfile(shop)
+    expect(profile.logoUrl).toBe('')
+    expect(profile.logoUploadId).toBe('logo-uuid-1')
+    expect(profile.bannerUrl).toBe('https://cdn.example.com/banner.webp')
+    expect(profile.bannerUploadId).toBe('banner-uuid-2')
+    expect(profile.businessType).toBe('BUSINESS')
+    expect(profile.daysToShip).toBe(2)
   })
 })
 

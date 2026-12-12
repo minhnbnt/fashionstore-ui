@@ -1,9 +1,11 @@
-import { createElement } from 'react'
-import { renderToString } from 'react-dom/server'
+// @vitest-environment happy-dom
 import { MemoryRouter } from 'react-router'
 
+import { useGetMyShops } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import MyShopsTab from './MyShopsTab'
 
@@ -14,22 +16,36 @@ vi.mock('@generated/endpoints/seller-staff-roles/seller-staff-roles', () => ({
   useGetMyShops: vi.fn(),
 }))
 
-vi.mock('@generated/endpoints/shops/shops', () => ({
-  useResubmitShop: vi.fn(),
-}))
+afterEach(cleanup)
 
-import { useGetMyShops } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
-import { useResubmitShop } from '@generated/endpoints/shops/shops'
-
-function renderWithProviders(ui: React.ReactElement): string {
+function renderMyShopsTab(props: {
+  onOpenRegisterModal?: () => void
+  onOpenEditRejectedShop?: (shopId: string) => void
+}) {
   const queryClient = new QueryClient()
-  return renderToString(
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(MemoryRouter, null, ui),
-    ),
+  const onOpenRegisterModal = props.onOpenRegisterModal ?? vi.fn()
+  const onOpenEditRejectedShop = props.onOpenEditRejectedShop ?? vi.fn()
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <MyShopsTab
+          onOpenRegisterModal={onOpenRegisterModal}
+          onOpenEditRejectedShop={onOpenEditRejectedShop}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+}
+
+function mockMyShopsSuccess(shops: SellerShopMembershipResponse[]) {
+  vi.mocked(useGetMyShops).mockReturnValue({
+    data: { status: 200, data: shops },
+    isLoading: false,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useGetMyShops>)
 }
 
 describe('MyShopsTab', () => {
@@ -42,6 +58,7 @@ describe('MyShopsTab', () => {
         logoUrl: undefined,
         bannerUrl: undefined,
         shopStatus: 'APPROVED',
+        statusReason: null,
         role: 'OWNER',
         roleId: undefined,
         roleName: 'Chủ gian hàng',
@@ -56,6 +73,7 @@ describe('MyShopsTab', () => {
         logoUrl: undefined,
         bannerUrl: undefined,
         shopStatus: 'APPROVED',
+        statusReason: null,
         role: 'STAFF',
         roleId: 'role-uuid-1',
         roleName: 'Kho vận (Warehouse)',
@@ -65,38 +83,27 @@ describe('MyShopsTab', () => {
       },
     ]
 
-    vi.mocked(useGetMyShops).mockReturnValue({
-      data: { status: 200, data: mockShops },
-      isLoading: false,
-      isPending: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useGetMyShops>)
+    mockMyShopsSuccess(mockShops)
+    const { container } = renderMyShopsTab({})
 
-    const html = renderWithProviders(createElement(MyShopsTab, { onOpenRegisterModal: vi.fn() }))
-
-    expect(html).toContain('Nét Boutique')
-    expect(html).toContain('Thời Trang GenZ')
-    expect(html).toContain('Chủ gian hàng')
-    expect(html).toContain('Kho vận (Warehouse)')
-    expect(html).toContain('/shop?shopId=shop-uuid-1')
-    expect(html).toContain('/shop?shopId=shop-uuid-2')
+    expect(screen.getByText('Nét Boutique')).toBeTruthy()
+    expect(screen.getByText('Thời Trang GenZ')).toBeTruthy()
+    expect(screen.getByText('Chủ gian hàng')).toBeTruthy()
+    expect(screen.getByText('Kho vận (Warehouse)')).toBeTruthy()
+    expect(container.querySelector('a[href="/shop?shopId=shop-uuid-1"]')).toBeTruthy()
+    expect(container.querySelector('a[href="/shop?shopId=shop-uuid-2"]')).toBeTruthy()
   })
 
   it('hiển thị trạng thái rỗng khi chưa tham gia shop nào', () => {
-    vi.mocked(useGetMyShops).mockReturnValue({
-      data: { status: 200, data: [] },
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useGetMyShops>)
+    mockMyShopsSuccess([])
+    renderMyShopsTab({})
 
-    const html = renderWithProviders(createElement(MyShopsTab, { onOpenRegisterModal: vi.fn() }))
-
-    expect(html).toContain('Bạn chưa tham gia gian hàng nào')
+    expect(screen.getByText('Bạn chưa tham gia gian hàng nào')).toBeTruthy()
   })
 
-  it('shop REJECTED hiển thị nút nộp lại hồ sơ duyệt, shop APPROVED thì không', () => {
+  it('shop REJECTED của OWNER hiển thị lý do từ chối và gọi onOpenEditRejectedShop khi bấm cập nhật & nộp lại', async () => {
+    const user = userEvent.setup()
+    const onOpenEditRejectedShop = vi.fn()
     const mockShops: SellerShopMembershipResponse[] = [
       {
         shopId: 'shop-rejected-1',
@@ -105,6 +112,7 @@ describe('MyShopsTab', () => {
         logoUrl: undefined,
         bannerUrl: undefined,
         shopStatus: 'REJECTED',
+        statusReason: 'Ảnh CCCD bị mờ',
         role: 'OWNER',
         roleId: undefined,
         roleName: 'Chủ gian hàng',
@@ -114,24 +122,47 @@ describe('MyShopsTab', () => {
       },
     ]
 
-    vi.mocked(useGetMyShops).mockReturnValue({
-      data: { status: 200, data: mockShops },
-      isLoading: false,
-      isPending: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useGetMyShops>)
-    vi.mocked(useResubmitShop).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    } as unknown as ReturnType<typeof useResubmitShop>)
+    mockMyShopsSuccess(mockShops)
+    const { container } = renderMyShopsTab({ onOpenEditRejectedShop })
 
-    const html = renderWithProviders(createElement(MyShopsTab, { onOpenRegisterModal: vi.fn() }))
+    expect(container.textContent).toContain('Hồ sơ mở shop bị từ chối')
+    expect(container.textContent).toContain('Lý do từ chối: Ảnh CCCD bị mờ')
 
-    expect(html).toContain('Hồ sơ mở shop bị từ chối')
-    expect(html).toContain('Nộp lại hồ sơ duyệt')
+    const editButton = screen.getByRole('button', { name: 'Cập nhật & nộp lại hồ sơ' })
+    await user.click(editButton)
+
+    expect(onOpenEditRejectedShop).toHaveBeenCalledTimes(1)
+    expect(onOpenEditRejectedShop).toHaveBeenCalledWith('shop-rejected-1')
   })
 
-  it('shop APPROVED không hiển thị nút nộp lại hồ sơ duyệt', () => {
+  it('shop REJECTED của STAFF hiển thị thông báo và lý do từ chối nhưng không hiển thị nút cập nhật & nộp lại', () => {
+    const mockShops: SellerShopMembershipResponse[] = [
+      {
+        shopId: 'shop-rejected-staff',
+        shopName: 'Shop Staff Bị Từ Chối',
+        shopSlug: 'shop-staff-bi-tu-choi',
+        logoUrl: undefined,
+        bannerUrl: undefined,
+        shopStatus: 'REJECTED',
+        statusReason: 'Ảnh CCCD bị mờ',
+        role: 'STAFF',
+        roleId: 'role-uuid-2',
+        roleName: 'Nhân viên bán hàng',
+        memberStatus: 'ACTIVE',
+        joinedAt: '2026-10-01T00:00:00Z',
+        permissions: ['ORDER_READ'],
+      },
+    ]
+
+    mockMyShopsSuccess(mockShops)
+    const { container } = renderMyShopsTab({})
+
+    expect(container.textContent).toContain('Hồ sơ mở shop bị từ chối')
+    expect(container.textContent).toContain('Lý do từ chối: Ảnh CCCD bị mờ')
+    expect(screen.queryByRole('button', { name: 'Cập nhật & nộp lại hồ sơ' })).toBeNull()
+  })
+
+  it('shop APPROVED không hiển thị nút cập nhật & nộp lại hồ sơ', () => {
     const mockShops: SellerShopMembershipResponse[] = [
       {
         shopId: 'shop-ok-1',
@@ -140,6 +171,7 @@ describe('MyShopsTab', () => {
         logoUrl: undefined,
         bannerUrl: undefined,
         shopStatus: 'APPROVED',
+        statusReason: null,
         role: 'OWNER',
         roleId: undefined,
         roleName: 'Chủ gian hàng',
@@ -149,19 +181,9 @@ describe('MyShopsTab', () => {
       },
     ]
 
-    vi.mocked(useGetMyShops).mockReturnValue({
-      data: { status: 200, data: mockShops },
-      isLoading: false,
-      isPending: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useGetMyShops>)
-    vi.mocked(useResubmitShop).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    } as unknown as ReturnType<typeof useResubmitShop>)
+    mockMyShopsSuccess(mockShops)
+    renderMyShopsTab({})
 
-    const html = renderWithProviders(createElement(MyShopsTab, { onOpenRegisterModal: vi.fn() }))
-
-    expect(html).not.toContain('Nộp lại hồ sơ duyệt')
+    expect(screen.queryByRole('button', { name: 'Cập nhật & nộp lại hồ sơ' })).toBeNull()
   })
 })
