@@ -1,5 +1,6 @@
+import { Suspense, lazy } from 'react'
+
 import { CheckCircle, Info, SpinnerGap, Warning, X, XCircle } from '@phosphor-icons/react'
-import { Toaster } from 'sonner'
 
 import { useTheme } from '@/hooks/useTheme'
 import {
@@ -9,6 +10,13 @@ import {
   TOAST_POSITION,
   TOAST_VISIBLE_LIMIT,
 } from '@/lib/notifications/config'
+
+// Tải Toaster (và thư viện sonner) lười khỏi bundle chính; notify cũng chờ cùng chunk này.
+const LazyToaster = lazy(function () {
+  return import('sonner').then(function (mod) {
+    return { default: mod.Toaster }
+  })
+})
 
 const TOAST_ICONS = {
   success: (
@@ -68,18 +76,20 @@ export function AppToaster() {
   const { theme } = useTheme()
 
   return (
-    <Toaster
-      theme={theme}
-      position={TOAST_POSITION}
-      visibleToasts={TOAST_VISIBLE_LIMIT}
-      gap={TOAST_GAP}
-      offset={TOAST_DESKTOP_OFFSET}
-      mobileOffset={TOAST_MOBILE_OFFSET}
-      closeButton
-      richColors={false}
-      icons={TOAST_ICONS}
-      toastOptions={TOAST_OPTIONS}
-    />
+    <Suspense fallback={null}>
+      <LazyToaster
+        theme={theme}
+        position={TOAST_POSITION}
+        visibleToasts={TOAST_VISIBLE_LIMIT}
+        gap={TOAST_GAP}
+        offset={TOAST_DESKTOP_OFFSET}
+        mobileOffset={TOAST_MOBILE_OFFSET}
+        closeButton
+        richColors={false}
+        icons={TOAST_ICONS}
+        toastOptions={TOAST_OPTIONS}
+      />
+    </Suspense>
   )
 }
 
