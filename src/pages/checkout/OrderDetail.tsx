@@ -42,6 +42,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import AccountLayout from '@/components/account/AccountLayout'
 import CancelOrderModal from '@/components/order/CancelOrderModal'
 import OrderProgressStepper from '@/components/order/OrderProgressStepper'
+import { PlatformVoucherDiscountRow } from '@/components/order/PlatformVoucherDiscountRow'
 import ReorderResultModal from '@/components/order/ReorderResultModal'
 import ReturnRequestModal from '@/components/order/ReturnRequestModal'
 import ReviewModal, { type ReviewSubmitPayload } from '@/components/order/ReviewModal'
@@ -638,6 +639,10 @@ export default function OrderDetail() {
                   </span>
                 </div>
               )}
+              <PlatformVoucherDiscountRow
+                code={order.adminVoucherCode}
+                amount={order.adminDiscountAmount}
+              />
               <div className="flex items-center justify-between gap-2 border-t border-sky-100 pt-2 text-base font-extrabold text-zinc-900 dark:border-white/10 dark:text-white">
                 <span className="whitespace-nowrap">Tổng cộng</span>
                 <span className="shrink-0 whitespace-nowrap tabular-nums">

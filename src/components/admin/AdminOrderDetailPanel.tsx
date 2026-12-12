@@ -9,6 +9,7 @@ import {
   XCircle,
 } from '@phosphor-icons/react'
 
+import { PlatformVoucherDiscountRow } from '@/components/order/PlatformVoucherDiscountRow'
 import Drawer from '@/components/ui/Drawer'
 import { TableRowsSkeleton } from '@/components/ui/Skeleton'
 import { statusMeta } from '@/lib/admin/admin'
@@ -283,6 +284,10 @@ function DetailBody({
               </span>
             </div>
           )}
+          <PlatformVoucherDiscountRow
+            code={detail.adminVoucherCode}
+            amount={detail.adminDiscountAmount}
+          />
           <MoneyRow label="Tổng cộng" value={order.total ?? 0} strong />
           <p className="pt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {paymentMethodLabel(detail.paymentMethod)} ·{' '}

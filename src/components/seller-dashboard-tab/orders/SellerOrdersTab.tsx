@@ -31,6 +31,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 
 import Modal from '@/components/Modal'
+import { PlatformVoucherDiscountRow } from '@/components/order/PlatformVoucherDiscountRow'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { PLACEHOLDER_IMAGE, takeData } from '@/lib/api/apiAdapters'
@@ -842,6 +843,10 @@ export default function SellerOrdersTab({ shopId }: Props) {
                             </span>
                           </div>
                         )}
+                        <PlatformVoucherDiscountRow
+                          code={rawOrder?.adminVoucherCode}
+                          amount={rawOrder?.adminDiscountAmount}
+                        />
                         <span className="text-xs text-zinc-500">{paymentMethodLabel}</span>
                         <span className="text-base font-black text-indigo-600 dark:text-indigo-400">
                           {formatVnd(order.totalAmount)}
@@ -1115,6 +1120,10 @@ export default function SellerOrdersTab({ shopId }: Props) {
                     </span>
                   </p>
                 )}
+                <PlatformVoucherDiscountRow
+                  code={orderById.get(selectedOrderForDetail.id)?.adminVoucherCode}
+                  amount={orderById.get(selectedOrderForDetail.id)?.adminDiscountAmount}
+                />
                 <p className="mt-0.5 text-[11px] text-zinc-500">
                   Tổng thu: {formatVnd(selectedOrderForDetail.totalAmount)}
                 </p>

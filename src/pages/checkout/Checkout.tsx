@@ -24,6 +24,7 @@ import {
 } from '@phosphor-icons/react'
 
 import AddressFormModal from '@/components/account/AddressFormModal'
+import PlatformVoucherModal from '@/components/checkout/PlatformVoucherModal'
 import ShopVoucherModal from '@/components/checkout/ShopVoucherModal'
 import Modal from '@/components/Modal'
 import Breadcrumb from '@/components/ui/Breadcrumb'
@@ -48,6 +49,10 @@ function resolveShippingAddress(fullAddress: string): string {
     return fullAddress
   }
   return 'Địa chỉ giao hàng mặc định'
+}
+
+function hasErrorText(value: string | null | undefined): boolean {
+  return value !== null && value !== undefined && value.trim() !== ''
 }
 
 function stepPillClass(status: 'active' | 'done' | 'upcoming'): string {
@@ -163,6 +168,11 @@ export default function Checkout() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'COD' | 'VIETQR'>('COD')
   const [selectedVouchers, setSelectedVouchers] = useState<Record<string, string>>({})
+  const [selectedAdminVouchers, setSelectedAdminVouchers] = useState<Record<string, string>>({})
+  const [activeAdminVoucherShop, setActiveAdminVoucherShop] = useState<{
+    shopId: string
+    shopName: string
+  } | null>(null)
   const [activeVoucherShop, setActiveVoucherShop] = useState<{
     shopId: string
     shopName: string
@@ -256,6 +266,7 @@ export default function Checkout() {
     wanted,
     cart.isLoggedIn && orderItems.length > 0,
     selectedVouchers,
+    selectedAdminVouchers,
   )
   const preview = checkoutPreview.preview
   const shopQuotes = new Map<string, ShopCheckoutPreview>()
@@ -298,6 +309,30 @@ export default function Checkout() {
       return
     }
 
+    // Mã đang báo lỗi ở bản xem trước: chặn đặt hàng thay vì âm thầm bỏ mã,
+    // để người mua không đặt đơn với tổng tiền khác điều họ nghĩ.
+    const shopsWithInvalidVoucher: string[] = []
+    for (const group of shopGroups) {
+      const quote = shopQuotes.get(group.shopId)
+      if (quote === undefined) {
+        continue
+      }
+      const shopCode = (selectedVouchers[group.shopId] ?? '').trim()
+      const adminCode = (selectedAdminVouchers[group.shopId] ?? '').trim()
+      const hasShopVoucherError = shopCode !== '' && hasErrorText(quote.voucherError)
+      const hasAdminVoucherError = adminCode !== '' && hasErrorText(quote.adminVoucherError)
+      if (hasShopVoucherError || hasAdminVoucherError) {
+        shopsWithInvalidVoucher.push(group.shopName || 'Shop')
+      }
+    }
+    if (shopsWithInvalidVoucher.length > 0) {
+      notify.warning(
+        'Có mã giảm giá không áp dụng được',
+        `Vui lòng đổi hoặc gỡ mã đang báo lỗi ở: ${shopsWithInvalidVoucher.join(', ')}.`,
+      )
+      return
+    }
+
     const fullAddr = formatFullAddress(currentAddress)
     const nameToUse = currentAddress.recipientName || session?.user.email || 'Khách Hàng'
     const rawPhone = (currentAddress.phoneNumber ?? '').trim()
@@ -337,6 +372,25 @@ export default function Checkout() {
     }
     if (hasValidVoucher) {
       payload.shopVouchers = validShopVouchers
+    }
+
+    const validAdminVouchers: Record<string, string> = {}
+    let hasValidAdminVoucher = false
+    for (const [shopId, code] of Object.entries(selectedAdminVouchers)) {
+      const trimmedCode = code.trim()
+      const quote = shopQuotes.get(shopId)
+      const hasAdminError =
+        quote !== undefined &&
+        quote.adminVoucherError !== null &&
+        quote.adminVoucherError !== undefined &&
+        quote.adminVoucherError !== ''
+      if (shopId !== '' && trimmedCode !== '' && !hasAdminError) {
+        validAdminVouchers[shopId] = trimmedCode
+        hasValidAdminVoucher = true
+      }
+    }
+    if (hasValidAdminVoucher) {
+      payload.adminVouchers = validAdminVouchers
     }
 
     cart.checkout.mutate(
@@ -676,6 +730,73 @@ export default function Checkout() {
                             <span>{shopQuote?.voucherError}</span>
                           </p>
                         )}
+
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2 dark:border-white/10">
+                          <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
+                            <Ticket
+                              size={14}
+                              weight="bold"
+                              className="shrink-0 text-blue-700 dark:text-sky-300"
+                            />
+                            <span>Voucher sàn</span>
+                            {Boolean(
+                              selectedAdminVouchers[group.shopId] || shopQuote?.adminVoucherCode,
+                            ) && (
+                              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                {selectedAdminVouchers[group.shopId] || shopQuote?.adminVoucherCode}
+                              </span>
+                            )}
+                          </span>
+
+                          <div className="flex items-center gap-2">
+                            {(shopQuote?.adminDiscountAmount ?? 0) > 0 && (
+                              <span className="font-extrabold text-emerald-600 tabular-nums dark:text-emerald-300">
+                                -{formatVnd(shopQuote?.adminDiscountAmount ?? 0)}
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={function () {
+                                setActiveAdminVoucherShop({
+                                  shopId: group.shopId,
+                                  shopName: group.shopName,
+                                })
+                              }}
+                              className={cn(
+                                'cursor-pointer font-bold text-blue-700 hover:underline dark:text-sky-300',
+                                FOCUS_RING_CLASS,
+                              )}
+                            >
+                              {Boolean(selectedAdminVouchers[group.shopId]) && 'Đổi mã'}
+                              {!selectedAdminVouchers[group.shopId] && 'Chọn hoặc nhập mã'}
+                            </button>
+
+                            {Boolean(selectedAdminVouchers[group.shopId]) && (
+                              <button
+                                type="button"
+                                aria-label={`Gỡ voucher sàn của ${group.shopName || 'Shop'}`}
+                                onClick={function () {
+                                  setSelectedAdminVouchers(function (prev) {
+                                    const next = { ...prev }
+                                    delete next[group.shopId]
+                                    return next
+                                  })
+                                }}
+                                className="inline-flex cursor-pointer items-center text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300"
+                              >
+                                <X size={13} weight="bold" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {Boolean(shopQuote?.adminVoucherError) && (
+                          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                            <WarningCircle size={13} weight="fill" className="shrink-0" />
+                            <span>{shopQuote?.adminVoucherError}</span>
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -839,6 +960,14 @@ export default function Checkout() {
                   <span>Voucher giảm giá từ Shop:</span>
                   <span className="font-bold tabular-nums">
                     -{formatVnd(preview?.discountAmount ?? 0)}
+                  </span>
+                </div>
+              )}
+              {(preview?.adminDiscountAmount ?? 0) > 0 && (
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
+                  <span>Voucher sàn:</span>
+                  <span className="font-bold tabular-nums">
+                    -{formatVnd(preview?.adminDiscountAmount ?? 0)}
                   </span>
                 </div>
               )}
@@ -1036,6 +1165,34 @@ export default function Checkout() {
           }}
           onClose={function () {
             setActiveVoucherShop(null)
+          }}
+        />
+      )}
+      {activeAdminVoucherShop !== null && (
+        <PlatformVoucherModal
+          key={activeAdminVoucherShop.shopId}
+          open={true}
+          shopName={activeAdminVoucherShop.shopName}
+          orderBase={
+            (shopQuotes.get(activeAdminVoucherShop.shopId)?.subtotal ?? 0) -
+            (shopQuotes.get(activeAdminVoucherShop.shopId)?.discountAmount ?? 0)
+          }
+          cartSubtotal={preview?.subtotal ?? selectedSubtotal}
+          currentCode={selectedAdminVouchers[activeAdminVoucherShop.shopId] ?? null}
+          onApply={function (code) {
+            const targetShopId = activeAdminVoucherShop.shopId
+            setSelectedAdminVouchers(function (prev) {
+              const next = { ...prev }
+              if (code === null || code.trim() === '') {
+                delete next[targetShopId]
+              } else {
+                next[targetShopId] = code.trim().toUpperCase()
+              }
+              return next
+            })
+          }}
+          onClose={function () {
+            setActiveAdminVoucherShop(null)
           }}
         />
       )}

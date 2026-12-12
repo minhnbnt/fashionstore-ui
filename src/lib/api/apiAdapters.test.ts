@@ -113,6 +113,25 @@ describe('apiErrorMessage', () => {
   })
 })
 
+describe('checkout error messages', () => {
+  it('409 hiện thông báo tiếng Việt thay vì text tiếng Anh của backend', () => {
+    expect(
+      hookErrorMessage(
+        'checkout',
+        new ApiError(409, 'Platform voucher usage limit has been reached'),
+      ),
+    ).toBe(
+      'Không thể đặt hàng do mã giảm giá, tồn kho hoặc phương thức thanh toán vừa thay đổi. Vui lòng tải lại trang để kiểm tra lại đơn hàng.',
+    )
+  })
+
+  it('404 báo mã giảm giá không tồn tại', () => {
+    expect(hookErrorMessage('checkout', new ApiError(404, 'Platform voucher not found'))).toBe(
+      'Mã giảm giá không tồn tại hoặc đã bị gỡ. Vui lòng tải lại trang.',
+    )
+  })
+})
+
 describe('hookErrorMessage', () => {
   it('ApiError thi map theo status', () => {
     expect(hookErrorMessage('productDetail', new ApiError(404, 'x'))).toBe(
