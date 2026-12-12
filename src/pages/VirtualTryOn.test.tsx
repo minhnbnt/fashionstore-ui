@@ -519,4 +519,49 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(await screen.findByText('Đang xếp hàng chờ xử lý…')).toBeTruthy()
     expect(screen.getByText('≈ 31 giây')).toBeTruthy()
   })
+
+  it('đổi ảnh mới khi đang tạo ảnh → hủy lượt chạy cũ, kết quả về muộn của lượt cũ không hiện ra', async function () {
+    const revokeSpy = vi.spyOn(window.URL, 'revokeObjectURL')
+    let resolveRun: (result: DirectTryOnResult) => void = function () {}
+    const runPromise = new Promise<DirectTryOnResult>(function (resolve) {
+      resolveRun = resolve
+    })
+    const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+      if (input.onStatus !== undefined) {
+        input.onStatus({
+          stage: 'generating',
+          position: null,
+          size: null,
+          eta: 9,
+          progress: 0.3,
+          stepDesc: 'Ghép trang phục',
+        })
+      }
+      return runPromise
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+    expect(await screen.findByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
+
+    // Đổi ảnh mới ngay khi đang chạy
+    dropPersonFile(makeImageFile('person-2.png'))
+    expect(await screen.findByText('person-2.png · 0,0 MB')).toBeTruthy()
+    expect(screen.queryByText('Đang tạo ảnh thử đồ…')).toBeNull()
+    expect(screen.getByText('Chưa có ảnh kết quả')).toBeTruthy()
+    const ctaAfterCancel = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
+    expect(ctaAfterCancel.disabled).toBe(false)
+
+    // Lượt cũ về đích muộn → kết quả của nó bị bỏ qua và blob bị thu hồi
+    resolveRun({
+      objectUrl: 'blob:https://assets.test/tryon-stale-run',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    await waitFor(function () {
+      expect(revokeSpy).toHaveBeenCalledWith('blob:https://assets.test/tryon-stale-run')
+    })
+    expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
+  })
 })

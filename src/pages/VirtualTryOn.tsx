@@ -101,8 +101,12 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
   }, [])
 
   // Xoá kết quả cũ mỗi khi ảnh người dùng thay đổi/mất đi — tránh hiện
-  // kết quả của ảnh trước cho ảnh mới chưa chạy lại.
+  // kết quả của ảnh trước cho ảnh mới chưa chạy lại. Nếu đang có lượt chạy
+  // dở thì hủy luôn: tăng seq để callback của lượt cũ tự bỏ qua kết quả.
   function clearResultImage() {
+    tryOnSeqRef.current += 1
+    setIsGenerating(false)
+    setTryOnStatus(null)
     revokeBlobUrl(resultImageUrlRef.current)
     resultImageUrlRef.current = null
     setResultImageUrl(null)
