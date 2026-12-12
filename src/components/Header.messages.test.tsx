@@ -68,45 +68,6 @@ describe('Header Messages Link & Badge', () => {
     cleanup()
   })
 
-  it('renders link to /messages without badge when user is guest', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: null,
-      isLoading: false,
-    } as unknown as ReturnType<typeof useSessionQuery>)
-    vi.mocked(useMyConversations).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-    } as unknown as ReturnType<typeof useMyConversations>)
-
-    renderWithClient(<Header />)
-
-    const link = screen.getByRole('link', { name: /Tin nhắn/i })
-    expect(link.getAttribute('href')).toBe('/messages')
-    expect(screen.queryByTestId('header-messages-badge')).toBeNull()
-  })
-
-  it('renders unread badge when logged in and unread messages exist', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: { user: { id: 'user-1', email: 'test@example.com' } },
-      isLoading: false,
-    } as unknown as ReturnType<typeof useSessionQuery>)
-    vi.mocked(useMyConversations).mockReturnValue({
-      data: {
-        status: 200,
-        data: [
-          { id: 'conv-1', unreadCount: 3 },
-          { id: 'conv-2', unreadCount: 5 },
-        ],
-      },
-      isLoading: false,
-    } as unknown as ReturnType<typeof useMyConversations>)
-
-    renderWithClient(<Header />)
-
-    const badge = screen.getByTestId('header-messages-badge')
-    expect(badge.textContent).toBe('8')
-  })
-
   it('hiện placeholder chuông trong lúc NotificationBell đang tải rồi thay bằng chuông thật; khách chưa đăng nhập không thấy cả hai', async () => {
     vi.mocked(useSessionQuery).mockReturnValue({
       data: { user: { id: 'user-1', email: 'test@example.com' } },
@@ -132,5 +93,44 @@ describe('Header Messages Link & Badge', () => {
 
     expect(screen.queryByTestId('notification-bell-fallback')).toBeNull()
     expect(screen.queryByTestId('notification-bell')).toBeNull()
+  })
+
+  it('renders link to /messages without badge when user is guest', () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: null,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+    vi.mocked(useMyConversations).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMyConversations>)
+
+    renderWithClient(<Header />)
+
+    const link = screen.getByRole('link', { name: /Tin nhắn/i })
+    expect(link.getAttribute('href')).toBe('/messages')
+    expect(screen.queryByTestId('header-messages-badge')).toBeNull()
+  })
+
+  it('renders unread badge when logged in and unread messages exist', async () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: { user: { id: 'user-1', email: 'test@example.com' } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+    vi.mocked(useMyConversations).mockReturnValue({
+      data: {
+        status: 200,
+        data: [
+          { id: 'conv-1', unreadCount: 3 },
+          { id: 'conv-2', unreadCount: 5 },
+        ],
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMyConversations>)
+
+    renderWithClient(<Header />)
+
+    const badge = await screen.findByTestId('header-messages-badge')
+    expect(badge.textContent).toBe('8')
   })
 })
