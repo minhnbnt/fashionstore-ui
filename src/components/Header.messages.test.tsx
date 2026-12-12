@@ -35,9 +35,14 @@ vi.mock('@generated/endpoints/chat/chat', () => ({
   useMyConversations: vi.fn(),
 }))
 
-vi.mock('./NotificationBell', () => ({
-  default: () => <div data-testid="notification-bell" />,
-}))
+vi.mock('./NotificationBell', async () => {
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 50)
+  })
+  return {
+    default: () => <div data-testid="notification-bell" />,
+  }
+})
 
 import { useMyConversations } from '@generated/endpoints/chat/chat'
 
@@ -100,5 +105,32 @@ describe('Header Messages Link & Badge', () => {
 
     const badge = screen.getByTestId('header-messages-badge')
     expect(badge.textContent).toBe('8')
+  })
+
+  it('hiện placeholder chuông trong lúc NotificationBell đang tải rồi thay bằng chuông thật; khách chưa đăng nhập không thấy cả hai', async () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: { user: { id: 'user-1', email: 'test@example.com' } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+    vi.mocked(useMyConversations).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMyConversations>)
+
+    renderWithClient(<Header />)
+
+    expect(screen.getByTestId('notification-bell-fallback')).toBeTruthy()
+    expect(await screen.findByTestId('notification-bell')).toBeTruthy()
+
+    cleanup()
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: null,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+
+    renderWithClient(<Header />)
+
+    expect(screen.queryByTestId('notification-bell-fallback')).toBeNull()
+    expect(screen.queryByTestId('notification-bell')).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { useListCategories } from '@generated/endpoints/categories/categories'
@@ -6,6 +6,7 @@ import { useMyConversations } from '@generated/endpoints/chat/chat'
 import { useMine } from '@generated/endpoints/shops/shops'
 import { useMe } from '@generated/endpoints/users/users'
 import {
+  Bell,
   Camera,
   ChatCircleDots,
   Heart,
@@ -47,10 +48,14 @@ import { useMenuDisclosure } from '../hooks/useMenuDisclosure'
 import { useSessionQuery } from '../hooks/useSession'
 import { useWishlist } from '../hooks/useWishlist'
 import { getDefaultPathForRole, getRoleFromSession } from '../lib/auth'
-import NotificationBell from './NotificationBell'
 import UserAvatar from './UserAvatar'
 
 import type { CategoryResponse } from '@generated/model/categoryResponse'
+
+// Chuông thông báo (kèm polling 30s + websocket) tải lười, chỉ khi đã đăng nhập.
+const NotificationBell = lazy(function () {
+  return import('./NotificationBell')
+})
 
 function desktopNavLinkClass(active: boolean): string {
   if (active) {
@@ -440,7 +445,21 @@ export default function Header() {
             </Link>
 
             {/* Notification Bell */}
-            <NotificationBell categories={['ORDER', 'ACTIVITY']} />
+            {isLoggedIn && (
+              <Suspense
+                fallback={
+                  <span
+                    aria-hidden="true"
+                    data-testid="notification-bell-fallback"
+                    className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 dark:text-zinc-500"
+                  >
+                    <Bell size={20} />
+                  </span>
+                }
+              >
+                <NotificationBell categories={['ORDER', 'ACTIVITY']} />
+              </Suspense>
+            )}
 
             {/* Cart link */}
             <Link
