@@ -47,7 +47,9 @@ export interface ShopProfileData {
   slug: string
   bio: string
   logoUrl: string
+  logoUploadId?: string | null
   bannerUrl: string
+  bannerUploadId?: string | null
   phone: string
   pickupAddress: string
   city: string
