@@ -25,7 +25,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton'
 import StatePanel from '@/components/ui/StatePanel'
 import { takeData } from '@/lib/api/apiAdapters'
-import { formatDateTime, formatVnd } from '@/lib/format'
+import { formatDateTime, formatMoneyInput, formatNumberWithDots, formatVnd } from '@/lib/format'
 import { notify, safeErrorMessage } from '@/lib/notifications'
 import {
   cn,
@@ -64,6 +64,8 @@ interface SettingsFormState {
   supportEmail: string
   freeShippingThreshold: string
   baseItems: string
+  shippingBaseFee: string
+  shippingExtraItemFee: string
   paymentHoldMinutes: string
   autoCompleteDays: string
   codMinTotal: string
@@ -78,6 +80,8 @@ const EMPTY_FORM: SettingsFormState = {
   supportEmail: '',
   freeShippingThreshold: '0',
   baseItems: '1',
+  shippingBaseFee: '0',
+  shippingExtraItemFee: '0',
   paymentHoldMinutes: '30',
   autoCompleteDays: '7',
   codMinTotal: '0',
@@ -91,6 +95,13 @@ function toNumberString(value: number | undefined, fallback: string): string {
   return String(value)
 }
 
+function toMoneyString(value: number | undefined, fallback: string): string {
+  if (value === undefined || value === null || Number.isNaN(value)) {
+    return fallback
+  }
+  return formatNumberWithDots(value)
+}
+
 function toFormState(settings: SystemSettingsResponse | undefined): SettingsFormState {
   if (settings === undefined) {
     return EMPTY_FORM
@@ -99,12 +110,14 @@ function toFormState(settings: SystemSettingsResponse | undefined): SettingsForm
     siteName: settings.siteName ?? '',
     hotline: settings.hotline ?? '',
     supportEmail: settings.supportEmail ?? '',
-    freeShippingThreshold: toNumberString(settings.freeShippingThreshold, '0'),
+    freeShippingThreshold: toMoneyString(settings.freeShippingThreshold, '0'),
     baseItems: toNumberString(settings.baseItems, '1'),
+    shippingBaseFee: toMoneyString(settings.shippingBaseFee, '0'),
+    shippingExtraItemFee: toMoneyString(settings.shippingExtraItemFee, '0'),
     paymentHoldMinutes: toNumberString(settings.paymentHoldMinutes, '30'),
     autoCompleteDays: toNumberString(settings.autoCompleteDays, '7'),
-    codMinTotal: toNumberString(settings.codMinTotal, '0'),
-    codMaxTotal: toNumberString(settings.codMaxTotal, '0'),
+    codMinTotal: toMoneyString(settings.codMinTotal, '0'),
+    codMaxTotal: toMoneyString(settings.codMaxTotal, '0'),
   }
 }
 
@@ -115,6 +128,8 @@ function formsEqual(a: SettingsFormState, b: SettingsFormState): boolean {
     a.supportEmail === b.supportEmail &&
     a.freeShippingThreshold === b.freeShippingThreshold &&
     a.baseItems === b.baseItems &&
+    a.shippingBaseFee === b.shippingBaseFee &&
+    a.shippingExtraItemFee === b.shippingExtraItemFee &&
     a.paymentHoldMinutes === b.paymentHoldMinutes &&
     a.autoCompleteDays === b.autoCompleteDays &&
     a.codMinTotal === b.codMinTotal &&
@@ -134,8 +149,12 @@ function parseStrictInt(raw: string): number | null {
   return parsed
 }
 
+function parseMoneyInt(raw: string): number | null {
+  return parseStrictInt(raw.replace(/\./g, ''))
+}
+
 function vndPreviewText(raw: string, allowZeroUnlimited?: boolean): string | null {
-  const parsed = parseStrictInt(raw)
+  const parsed = parseMoneyInt(raw)
   if (parsed === null || parsed < 0) {
     return null
   }
@@ -314,6 +333,10 @@ export default function AdminSettings() {
     }
   }
 
+  function updateMoneyField(field: keyof SettingsFormState, rawValue: string) {
+    updateField(field, formatMoneyInput(rawValue))
+  }
+
   function handleReset() {
     setDraft(null)
     setFieldErrors({})
@@ -336,7 +359,7 @@ export default function AdminSettings() {
       return
     }
 
-    const freeShippingThreshold = parseStrictInt(form.freeShippingThreshold)
+    const freeShippingThreshold = parseMoneyInt(form.freeShippingThreshold)
     if (freeShippingThreshold === null || freeShippingThreshold < 0) {
       const msg = 'Ngưỡng miễn phí vận chuyển phải là số nguyên từ 0 trở lên.'
       setFieldErrors({ freeShippingThreshold: msg })
@@ -349,6 +372,22 @@ export default function AdminSettings() {
       const msg = 'Giá trị phải là số nguyên trong khoảng từ 1 đến 20.'
       setFieldErrors({ baseItems: msg })
       notify.warning('Số sản phẩm phí cơ bản không hợp lệ', msg)
+      return
+    }
+
+    const shippingBaseFee = parseMoneyInt(form.shippingBaseFee)
+    if (shippingBaseFee === null || shippingBaseFee < 0) {
+      const msg = 'Phí ship cơ bản phải là số nguyên từ 0 trở lên.'
+      setFieldErrors({ shippingBaseFee: msg })
+      notify.warning('Phí ship cơ bản không hợp lệ', msg)
+      return
+    }
+
+    const shippingExtraItemFee = parseMoneyInt(form.shippingExtraItemFee)
+    if (shippingExtraItemFee === null || shippingExtraItemFee < 0) {
+      const msg = 'Phí mỗi món thêm phải là số nguyên từ 0 trở lên.'
+      setFieldErrors({ shippingExtraItemFee: msg })
+      notify.warning('Phí mỗi món thêm không hợp lệ', msg)
       return
     }
 
@@ -368,7 +407,7 @@ export default function AdminSettings() {
       return
     }
 
-    const codMinTotal = parseStrictInt(form.codMinTotal)
+    const codMinTotal = parseMoneyInt(form.codMinTotal)
     if (codMinTotal === null || codMinTotal < 0) {
       const msg = 'Tổng đơn tối thiểu cho COD phải là số nguyên từ 0 trở lên.'
       setFieldErrors({ codMinTotal: msg })
@@ -376,7 +415,7 @@ export default function AdminSettings() {
       return
     }
 
-    const codMaxTotal = parseStrictInt(form.codMaxTotal)
+    const codMaxTotal = parseMoneyInt(form.codMaxTotal)
     if (codMaxTotal === null || codMaxTotal < 0) {
       const msg = 'Tổng đơn tối đa cho COD phải là số nguyên từ 0 trở lên (0 = không giới hạn).'
       setFieldErrors({ codMaxTotal: msg })
@@ -400,6 +439,8 @@ export default function AdminSettings() {
       supportEmail: trimmedEmail,
       freeShippingThreshold,
       baseItems,
+      shippingBaseFee,
+      shippingExtraItemFee,
       paymentHoldMinutes,
       autoCompleteDays,
       codMinTotal,
@@ -440,6 +481,8 @@ export default function AdminSettings() {
   }
 
   const freeShippingPreview = vndPreviewText(form.freeShippingThreshold)
+  const shippingBaseFeePreview = vndPreviewText(form.shippingBaseFee)
+  const shippingExtraItemFeePreview = vndPreviewText(form.shippingExtraItemFee)
   const codMinPreview = vndPreviewText(form.codMinTotal)
   const codMaxPreview = vndPreviewText(form.codMaxTotal, true)
 
@@ -617,13 +660,12 @@ export default function AdminSettings() {
                   </label>
                   <input
                     id="setting-free-shipping"
-                    type="number"
-                    min={0}
-                    step={1000}
+                    type="text"
+                    inputMode="numeric"
                     value={form.freeShippingThreshold}
                     aria-invalid={fieldErrors.freeShippingThreshold !== undefined}
                     onChange={function (event) {
-                      updateField('freeShippingThreshold', event.target.value)
+                      updateMoneyField('freeShippingThreshold', event.target.value)
                     }}
                     className={fieldInputClass(
                       fieldErrors.freeShippingThreshold !== undefined,
@@ -675,6 +717,73 @@ export default function AdminSettings() {
                       Cho phép từ 1 đến 20 sản phẩm
                     </p>
                   )}
+                </div>
+
+                <div>
+                  <label htmlFor="setting-shipping-base-fee" className={LABEL_CLASS}>
+                    Phí ship cơ bản (VND)
+                  </label>
+                  <input
+                    id="setting-shipping-base-fee"
+                    type="text"
+                    inputMode="numeric"
+                    value={form.shippingBaseFee}
+                    aria-invalid={fieldErrors.shippingBaseFee !== undefined}
+                    onChange={function (event) {
+                      updateMoneyField('shippingBaseFee', event.target.value)
+                    }}
+                    className={fieldInputClass(
+                      fieldErrors.shippingBaseFee !== undefined,
+                      'tabular-nums',
+                    )}
+                  />
+                  {fieldErrors.shippingBaseFee !== undefined && (
+                    <p
+                      role="alert"
+                      className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      {fieldErrors.shippingBaseFee}
+                    </p>
+                  )}
+                  {fieldErrors.shippingBaseFee === undefined && shippingBaseFeePreview !== null && (
+                    <p className="mt-1.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                      {shippingBaseFeePreview} mỗi đơn (mỗi shop)
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="setting-shipping-extra-item-fee" className={LABEL_CLASS}>
+                    Phí mỗi món thêm (VND)
+                  </label>
+                  <input
+                    id="setting-shipping-extra-item-fee"
+                    type="text"
+                    inputMode="numeric"
+                    value={form.shippingExtraItemFee}
+                    aria-invalid={fieldErrors.shippingExtraItemFee !== undefined}
+                    onChange={function (event) {
+                      updateMoneyField('shippingExtraItemFee', event.target.value)
+                    }}
+                    className={fieldInputClass(
+                      fieldErrors.shippingExtraItemFee !== undefined,
+                      'tabular-nums',
+                    )}
+                  />
+                  {fieldErrors.shippingExtraItemFee !== undefined && (
+                    <p
+                      role="alert"
+                      className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      {fieldErrors.shippingExtraItemFee}
+                    </p>
+                  )}
+                  {fieldErrors.shippingExtraItemFee === undefined &&
+                    shippingExtraItemFeePreview !== null && (
+                      <p className="mt-1.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                        {shippingExtraItemFeePreview} cho mỗi món vượt số SP phí cơ bản
+                      </p>
+                    )}
                 </div>
 
                 <div>
@@ -771,13 +880,12 @@ export default function AdminSettings() {
                   </label>
                   <input
                     id="setting-cod-min"
-                    type="number"
-                    min={0}
-                    step={1000}
+                    type="text"
+                    inputMode="numeric"
                     value={form.codMinTotal}
                     aria-invalid={fieldErrors.codMinTotal !== undefined}
                     onChange={function (event) {
-                      updateField('codMinTotal', event.target.value)
+                      updateMoneyField('codMinTotal', event.target.value)
                     }}
                     className={fieldInputClass(
                       fieldErrors.codMinTotal !== undefined,
@@ -805,13 +913,12 @@ export default function AdminSettings() {
                   </label>
                   <input
                     id="setting-cod-max"
-                    type="number"
-                    min={0}
-                    step={1000}
+                    type="text"
+                    inputMode="numeric"
                     value={form.codMaxTotal}
                     aria-invalid={fieldErrors.codMaxTotal !== undefined}
                     onChange={function (event) {
-                      updateField('codMaxTotal', event.target.value)
+                      updateMoneyField('codMaxTotal', event.target.value)
                     }}
                     className={fieldInputClass(
                       fieldErrors.codMaxTotal !== undefined,

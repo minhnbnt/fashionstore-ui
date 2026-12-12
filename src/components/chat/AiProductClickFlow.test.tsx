@@ -413,7 +413,7 @@ describe('AiProductClickFlow — click card sản phẩm AI gợi ý', () => {
 
     const openBtn = await screen.findByRole('button', { name: 'Mở khung chat' })
     await user.click(openBtn)
-    await user.click(screen.getByRole('button', { name: 'Trợ lý AI' }))
+    await user.click(screen.getByRole('button', { name: 'Trợ lý' }))
     const historyBtn = await screen.findByRole('button', { name: /Cuộc trò chuyện mới/ })
     await user.click(historyBtn)
     await user.click(await screen.findByRole('button', { name: 'Tư vấn parka' }))

@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { aiConversationsOptions, aiMessagesOptions } from '@/hooks/useAiHistory'
+import { SESSION_KEY } from '@/hooks/useSession'
+
 import AgentTab from './AgentTab'
 
 import type { AgentConfig, AgentUIMessage } from '@/lib/ai/agent'
@@ -167,7 +170,58 @@ const SEARCH_ONLY_CHUNKS: UIMessageChunk[] = [
   { type: 'finish' },
 ]
 
-describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
+const TRYON_INPUT = {
+  personImageUrl: 'https://assets.test/person.png',
+  garmentImageUrl: 'https://assets.test/garment.png',
+  category: 'tops',
+  garmentPhotoType: 'model',
+}
+
+// tryOn đang chạy — khách thấy pill chờ, chưa thấy ảnh.
+const TRYON_PENDING_CHUNKS: UIMessageChunk[] = [
+  { type: 'start', messageId: 'a1' },
+  { type: 'start-step' },
+  {
+    type: 'tool-input-available',
+    toolCallId: 'tc1',
+    toolName: 'tryOn',
+    input: TRYON_INPUT,
+  },
+  { type: 'finish-step' },
+  { type: 'finish' },
+]
+
+// tryOn xong rồi model gọi showImage — khách thấy ảnh kết quả trong khung chat.
+const TRYON_DONE_CHUNKS: UIMessageChunk[] = [
+  { type: 'start', messageId: 'a1' },
+  { type: 'start-step' },
+  {
+    type: 'tool-input-available',
+    toolCallId: 'tc1',
+    toolName: 'tryOn',
+    input: TRYON_INPUT,
+  },
+  {
+    type: 'tool-output-available',
+    toolCallId: 'tc1',
+    output: { image: { key: 'tryon/x.png', url: 'https://assets.test/tryon/x.png' } },
+  },
+  {
+    type: 'tool-input-available',
+    toolCallId: 'tc2',
+    toolName: 'showImage',
+    input: { url: 'https://assets.test/tryon/x.png' },
+  },
+  {
+    type: 'tool-output-available',
+    toolCallId: 'tc2',
+    output: { url: 'https://assets.test/tryon/x.png' },
+  },
+  { type: 'finish-step' },
+  { type: 'finish' },
+]
+
+describe('AgentTab — tab trợ lý trong ChatDock', () => {
   it('hiện sẵn ô nhập câu hỏi (không còn nút launcher riêng)', function () {
     renderTab({ config: configFixture() })
 
@@ -178,7 +232,7 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
   it('thiếu cấu hình thì panel báo chưa cấu hình và khóa ô nhập', function () {
     renderTab({})
 
-    expect(screen.getByText('Chưa cấu hình trợ lý AI. Thêm VITE_AI_* vào .env nhé.')).toBeTruthy()
+    expect(screen.getByText('Chưa cấu hình trợ lý. Thêm VITE_AI_* vào .env nhé.')).toBeTruthy()
     const input = screen.getByPlaceholderText('Mô tả món bạn muốn tìm…') as HTMLInputElement
     expect(input.disabled).toBe(true)
   })
@@ -196,6 +250,63 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
     expect(await screen.findByText('váy hoa dưới 500k')).toBeTruthy()
     expect(await screen.findByText('Mình tìm được 1 sản phẩm nhé.')).toBeTruthy()
     expect(screen.getByText('Váy hoa nhí')).toBeTruthy()
+  })
+
+  it('tryOn đang chạy thì hiện pill chờ, chưa hiện ảnh', async function () {
+    const user = userEvent.setup()
+    renderTab({
+      config: configFixture(),
+      transport: transportOf(TRYON_PENDING_CHUNKS),
+    })
+
+    await user.type(screen.getByPlaceholderText('Mô tả món bạn muốn tìm…'), 'thử đồ cái áo này')
+    await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    expect(await screen.findByText('Đang tạo ảnh thử đồ, chờ chút nhé…')).toBeTruthy()
+    expect(screen.queryByAltText('Ảnh kết quả thử đồ')).toBeNull()
+  })
+
+  it('showImage trả kết quả thì hiện ảnh thử đồ cho khách', async function () {
+    const user = userEvent.setup()
+    renderTab({
+      config: configFixture(),
+      transport: transportOf(TRYON_DONE_CHUNKS),
+    })
+
+    await user.type(screen.getByPlaceholderText('Mô tả món bạn muốn tìm…'), 'thử đồ cái áo này')
+    await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    const image = (await screen.findByAltText('Ảnh kết quả thử đồ')) as HTMLImageElement
+    expect(image.getAttribute('src')).toBe('https://assets.test/tryon/x.png')
+    expect(screen.queryByText('Đang tạo ảnh thử đồ, chờ chút nhé…')).toBeNull()
+  })
+
+  it('showImage cho phép phóng to ảnh kết quả thử đồ qua MediaLightbox và có liên kết Tải ảnh về', async function () {
+    const user = userEvent.setup()
+    renderTab({
+      config: configFixture(),
+      transport: transportOf(TRYON_DONE_CHUNKS),
+    })
+
+    await user.type(screen.getByPlaceholderText('Mô tả món bạn muốn tìm…'), 'thử đồ cái áo này')
+    await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    await screen.findByAltText('Ảnh kết quả thử đồ')
+
+    const downloadLink = screen.getByRole('link', { name: /Tải ảnh về/ })
+    expect(downloadLink.getAttribute('href')).toBe('https://assets.test/tryon/x.png')
+    expect(downloadLink.getAttribute('download')).toBe('ket-qua-thu-do.png')
+
+    const zoomBtn = screen.getByRole('button', { name: 'Phóng to ảnh kết quả thử đồ' })
+    await user.click(zoomBtn)
+
+    const zoomedImg = await screen.findByAltText('Ảnh kết quả thử đồ (phóng to)')
+    expect(zoomedImg.getAttribute('src')).toBe('https://assets.test/tryon/x.png')
+
+    const closeButtons = screen.getAllByRole('button', { name: 'Đóng xem phóng to' })
+    await user.click(closeButtons[0] as HTMLElement)
+
+    expect(screen.queryByAltText('Ảnh kết quả thử đồ (phóng to)')).toBeNull()
   })
 
   it('tin nhắn user giữ bubble indigo bên phải', async function () {
@@ -569,11 +680,11 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
 
   it('khách vãng lai (guest) thấy banner nhắc đăng nhập để lưu lịch sử AI', function () {
     renderTab({ config: configFixture() })
-    expect(screen.getByText('Đăng nhập để lưu lại lịch sử tư vấn AI.')).toBeTruthy()
+    expect(screen.getByText('Đăng nhập để lưu lại lịch sử tư vấn.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeTruthy()
   })
 
-  it('click gợi ý hỏi nhanh sẽ gửi luôn câu hỏi cho trợ lý AI', async function () {
+  it('click gợi ý hỏi nhanh sẽ gửi luôn câu hỏi cho trợ lý', async function () {
     const user = userEvent.setup()
     renderTab({
       config: configFixture(),
@@ -600,8 +711,8 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'Đoạn chat mới' })).toBeNull()
-    expect(screen.queryByText('Đăng nhập để lưu lại lịch sử tư vấn AI.')).toBeNull()
-    expect(screen.getByText(/Trợ lý DHMQ AI · Gợi ý phối đồ/)).toBeTruthy()
+    expect(screen.queryByText('Đăng nhập để lưu lại lịch sử tư vấn.')).toBeNull()
+    expect(screen.getByText(/Trợ lý DHMQ · Gợi ý phối đồ/)).toBeTruthy()
   })
 
   describe('đính kèm ảnh', function () {
@@ -765,6 +876,47 @@ describe('AgentTab — tab trợ lý AI trong ChatDock', () => {
       await user.click(sendButton())
 
       expect(await screen.findByAltText('Ảnh bạn đã gửi')).toBeTruthy()
+    })
+
+    it('hydrate tin nhắn user từ lịch sử DB có metadata.imageUrl thì khôi phục được thumbnail ảnh', async function () {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity } },
+      })
+      queryClient.setQueryData(SESSION_KEY, {
+        user: { id: 'u-1', email: 'buyer@test.com' },
+      })
+      queryClient.setQueryData(aiConversationsOptions.queryKey, [
+        { id: 'conv-img-1', title: 'Thử đồ ảo', createdAt: '', updatedAt: '' },
+      ])
+      queryClient.setQueryData(aiMessagesOptions('conv-img-1').queryKey, [
+        {
+          id: 'msg-hist-1',
+          conversationId: 'conv-img-1',
+          role: 'user',
+          content: 'Mặc thử mẫu này giúp mình',
+          metadata: JSON.stringify({
+            parts: [{ type: 'text', text: 'Mặc thử mẫu này giúp mình' }],
+            imageUrl: 'https://assets.test/history-person.jpeg',
+          }),
+          sentAt: '2026-11-11T10:00:00Z',
+        },
+      ])
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/']}>
+            <AgentTab
+              config={configFixture()}
+              transport={transportOf([])}
+              activeConversationId="conv-img-1"
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+      expect(await screen.findByText('Mặc thử mẫu này giúp mình')).toBeTruthy()
+      const restoredImg = (await screen.findByAltText('Ảnh bạn đã gửi')) as HTMLImageElement
+      expect(restoredImg.getAttribute('src')).toBe('https://assets.test/history-person.jpeg')
     })
   })
 })

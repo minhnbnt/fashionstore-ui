@@ -680,20 +680,26 @@ export function decorationDraftJson(blocks: DecorationBlock[]): string {
 
 export function shopProfile(shop: ShopResponse): ShopProfileData {
   let businessType: ShopProfileData['businessType'] = 'INDIVIDUAL'
-  if (shop.sellerType === 'BUSINESS') {
+  if (shop.sellerType === 'BUSINESS' || shop.sellerType === 'CORPORATE') {
     businessType = 'BUSINESS'
+  }
+  let daysToShip = 2
+  if (shop.processingDays === 1 || shop.processingDays === 2 || shop.processingDays === 3) {
+    daysToShip = shop.processingDays
   }
   return {
     shopName: safeText(shop.name),
     slug: safeText(shop.slug),
     bio: safeText(shop.description),
-    logoUrl: urlOrPlaceholder(shop.logoUrl),
-    bannerUrl: urlOrPlaceholder(shop.bannerUrl),
+    logoUrl: safeText(shop.logoUrl),
+    logoUploadId: shop.logoUploadId ?? null,
+    bannerUrl: safeText(shop.bannerUrl),
+    bannerUploadId: shop.bannerUploadId ?? null,
     phone: safeText(shop.phone),
     pickupAddress: safeText(shop.address),
     // API khong co truong rieng cho thanh pho
     city: '',
-    daysToShip: shop.processingDays ?? 2,
+    daysToShip,
     businessType,
     // Thông tin pháp nhân (legalName, idNumber, taxCode) nằm ở luồng eKYC, không còn trên profile
     isVerified: shop.kycStatus === 'VERIFIED',

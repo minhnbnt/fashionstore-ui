@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { getGetMyShopsQueryKey } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
+import { getMineQueryKey } from '@generated/endpoints/shops/shops'
 import { getMeQueryKey, useMe, useUpsert } from '@generated/endpoints/users/users'
 import {
   ArrowLeft,
@@ -42,6 +43,7 @@ export default function Account() {
   const [isEditing, setIsEditing] = useState(false)
   const [displayNameDraft, setDisplayNameDraft] = useState('')
   const [displayNameError, setDisplayNameError] = useState('')
+  const [editingShopId, setEditingShopId] = useState<string | null>(null)
   const roleRefreshAttempted = useRef(false)
 
   const isAddressesDeepLink = searchParams.get('tab') === 'addresses'
@@ -51,6 +53,11 @@ export default function Account() {
   let profile: UserResponse | undefined
   if (profileQuery.data !== undefined) {
     profile = takeData(profileQuery.data)
+  }
+
+  let displayNameDescribedBy: string | undefined
+  if (displayNameError !== '') {
+    displayNameDescribedBy = 'profile-display-name-error'
   }
 
   useEffect(() => {
@@ -104,12 +111,22 @@ export default function Account() {
   }
 
   function handleShopCreated() {
+    const isResubmit = editingShopId !== null
     setModalOpen(false)
-    notify.success(
-      'Đăng ký mở shop thành công',
-      'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
-    )
+    setEditingShopId(null)
+    if (isResubmit) {
+      notify.success(
+        'Cập nhật và nộp lại hồ sơ shop thành công',
+        'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
+      )
+    } else {
+      notify.success(
+        'Đăng ký mở shop thành công',
+        'Hồ sơ đang ở trạng thái chờ duyệt (1-3 ngày làm việc).',
+      )
+    }
     void queryClient.invalidateQueries({ queryKey: getGetMyShopsQueryKey() })
+    void queryClient.invalidateQueries({ queryKey: getMineQueryKey() })
   }
 
   let userEmail = ''
@@ -151,6 +168,12 @@ export default function Account() {
       { label: 'Sổ địa chỉ' },
     ]
   }
+
+  let modalOpenKey = 'closed'
+  if (modalOpen) {
+    modalOpenKey = 'open'
+  }
+  const modalKey = `${modalOpenKey}-${editingShopId ?? 'new'}`
 
   return (
     <AccountLayout breadcrumbs={breadcrumbs} topBanner={lockedBanner}>
@@ -242,7 +265,7 @@ export default function Account() {
             <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:bg-white/5">
               <div className="flex min-w-0 items-center gap-3.5">
                 <AvatarUploader name={userEmail || 'guest'} avatarUrl={profile?.avatarUrl} />
-                {isEditing ? (
+                {isEditing && (
                   <div className="min-w-0 flex-1 space-y-2">
                     <div>
                       <label
@@ -261,9 +284,7 @@ export default function Account() {
                           setDisplayNameError('')
                         }}
                         aria-invalid={displayNameError !== ''}
-                        aria-describedby={
-                          displayNameError === '' ? undefined : 'profile-display-name-error'
-                        }
+                        aria-describedby={displayNameDescribedBy}
                         className={cn(
                           'mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-[#17203a] dark:border-white/15 dark:bg-white/10 dark:text-white',
                           FOCUS_RING_CLASS,
@@ -281,7 +302,8 @@ export default function Account() {
                     </div>
                     <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{userEmail}</p>
                   </div>
-                ) : (
+                )}
+                {isEditing === false && (
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-extrabold text-[#17203a] dark:text-white">
                       {profile?.displayName || userEmail}
@@ -363,6 +385,11 @@ export default function Account() {
           <section id="seller-channel" className={cn(PANEL_CLASS, 'p-6')}>
             <MyShopsTab
               onOpenRegisterModal={function () {
+                setEditingShopId(null)
+                setModalOpen(true)
+              }}
+              onOpenEditRejectedShop={function (shopId) {
+                setEditingShopId(shopId)
                 setModalOpen(true)
               }}
             />
@@ -372,10 +399,13 @@ export default function Account() {
 
       {/* Shop eKYC Registration Modal */}
       <ShopKycRegistrationModal
+        key={modalKey}
         isOpen={modalOpen}
         userEmail={userEmail}
+        editShopId={editingShopId}
         onClose={function () {
           setModalOpen(false)
+          setEditingShopId(null)
         }}
         onSuccess={handleShopCreated}
       />

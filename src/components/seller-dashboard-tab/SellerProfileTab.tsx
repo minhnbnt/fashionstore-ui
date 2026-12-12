@@ -1,9 +1,16 @@
 import { useState } from 'react'
 
 import { useListBanks } from '@generated/endpoints/banks/banks'
-import { getMineQueryKey, useUpdate2, useUpdateProfile } from '@generated/endpoints/shops/shops'
+import { getGetMyShopsQueryKey } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
+import {
+  getMineQueryKey,
+  useGetShopRegistration,
+  useUpdate2,
+  useUpdateProfile,
+} from '@generated/endpoints/shops/shops'
 import {
   Bank,
+  CheckCircle,
   CircleNotch,
   Clock,
   FloppyDisk,
@@ -12,6 +19,7 @@ import {
   ShieldCheck,
   ShieldWarning,
   Storefront,
+  Warning,
 } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -19,9 +27,10 @@ import ImageUploadField from '@/components/admin/fields/ImageUploadField'
 import LocationAddressSelector from '@/components/common/LocationAddressSelector'
 import BankSearchSelector from '@/components/seller/BankSearchSelector'
 import RichTextEditor from '@/components/ui/RichTextEditor'
-import { takeData } from '@/lib/api/apiAdapters'
+import { apiErrorText, takeData } from '@/lib/api/apiAdapters'
 import { splitFullAddress } from '@/lib/format'
 import { notify } from '@/lib/notifications'
+import { normalizePersonName } from '@/lib/shop/personName'
 
 import type { BankResponse } from '@/types/bank'
 import type { ShopProfileData } from '@/types/seller'
@@ -52,9 +61,13 @@ function findMatchingBankBin(banks: BankResponse[], bankName: string): string {
 export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
   const queryClient = useQueryClient()
   const [formData, setFormData] = useState<ShopProfileData>(profile)
-  // Chỉ track ảnh MỚI upload; undefined = giữ nguyên logo/banner cũ (API: null = giữ nguyên)
-  const [newLogoUploadId, setNewLogoUploadId] = useState<string | undefined>(undefined)
-  const [newBannerUploadId, setNewBannerUploadId] = useState<string | undefined>(undefined)
+  // Echo uploadId cũ để giữ nguyên logo/banner; upload ảnh mới → id mới; bấm "Bỏ ảnh" → null (xóa).
+  const [logoUploadId, setLogoUploadId] = useState<string | null>(profile.logoUploadId ?? null)
+  const [bannerUploadId, setBannerUploadId] = useState<string | null>(
+    profile.bannerUploadId ?? null,
+  )
+  const [logoUploading, setLogoUploading] = useState(false)
+  const [bannerUploading, setBannerUploading] = useState(false)
 
   const banksQuery = useListBanks()
   let banks: BankResponse[] = []
@@ -66,81 +79,97 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
   }
   const selectedBankBin = findMatchingBankBin(banks, formData.bankName)
 
-  const updateProfileMutation = useUpdateProfile({
-    mutation: {
-      onSuccess: function () {
-        void queryClient.invalidateQueries({ queryKey: getMineQueryKey() })
-      },
-    },
+  const registrationQuery = useGetShopRegistration(shopId, {
+    query: { enabled: shopId !== '' },
   })
+  let legalName = ''
+  if (registrationQuery.data !== undefined) {
+    try {
+      const reg = takeData(registrationQuery.data)
+      if (reg.legalName !== null && reg.legalName !== undefined) {
+        legalName = reg.legalName.trim()
+      }
+    } catch {
+      legalName = ''
+    }
+  }
 
-  const updateShopMutation = useUpdate2({
-    mutation: {
-      onSuccess: function () {
-        void queryClient.invalidateQueries({ queryKey: getMineQueryKey() })
-      },
-    },
-  })
+  const hasLegalName = legalName !== ''
+  const normalizedLegalName = normalizePersonName(legalName)
+  const normalizedBankHolder = normalizePersonName(formData.bankHolder)
+  const isBankHolderMatch =
+    hasLegalName && normalizedBankHolder !== '' && normalizedBankHolder === normalizedLegalName
+  const isBankHolderMismatch = hasLegalName && normalizedBankHolder !== normalizedLegalName
+
+  const updateProfileMutation = useUpdateProfile()
+  const updateShopMutation = useUpdate2()
 
   const isSaving = updateShopMutation.isPending || updateProfileMutation.isPending
+  const isUploading = logoUploading || bannerUploading
+  const isBusy = isSaving || isUploading
 
   function handleSaveProfile(next: ShopProfileData) {
-    let logoUploadId: string | undefined
-    if (newLogoUploadId !== undefined) {
-      logoUploadId = newLogoUploadId
-    }
-    let bannerUploadId: string | undefined
-    if (newBannerUploadId !== undefined) {
-      bannerUploadId = newBannerUploadId
+    const returnPolicy = next.returnPolicy ?? ''
+
+    const saveTask = async () => {
+      await updateShopMutation.mutateAsync({
+        id: shopId,
+        data: {
+          name: next.shopName,
+          description: next.bio,
+          logoUploadId,
+          bannerUploadId,
+        },
+      })
+      await updateProfileMutation.mutateAsync({
+        id: shopId,
+        data: {
+          phone: next.phone,
+          address: next.pickupAddress,
+          returnPolicy,
+          processingDays: next.daysToShip,
+          bankName: next.bankName,
+          bankAccount: next.bankAccount,
+          bankHolder: next.bankHolder,
+          workingHours: next.workingHours,
+        },
+      })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getMineQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetMyShopsQueryKey() }),
+      ])
     }
 
-    let returnPolicy: string | null = null
-    if (next.returnPolicy !== undefined && next.returnPolicy !== '') {
-      returnPolicy = next.returnPolicy
-    }
-
-    void notify.promise(
-      Promise.all([
-        updateShopMutation.mutateAsync({
-          id: shopId,
-          data: {
-            name: next.shopName,
-            description: next.bio,
-            logoUploadId,
-            bannerUploadId,
-          },
-        }),
-        updateProfileMutation.mutateAsync({
-          id: shopId,
-          data: {
-            phone: next.phone,
-            address: next.pickupAddress,
-            returnPolicy,
-            processingDays: next.daysToShip,
-            bankName: next.bankName,
-            bankAccount: next.bankAccount,
-            bankHolder: next.bankHolder,
-            workingHours: next.workingHours,
-          },
-        }),
-      ]),
-      {
+    void notify
+      .promise(saveTask(), {
         loading: 'Đang lưu hồ sơ gian hàng...',
         success: 'Cập nhật thông tin hồ sơ Shop & Cấu hình vận hành thành công!',
         error: function (err: unknown) {
+          const raw = apiErrorText(err, '')
+          if (raw.includes('match ID card') || raw.includes('CCCD')) {
+            return 'Tên chủ tài khoản ngân hàng phải trùng khớp với Họ và tên trên CCCD.'
+          }
           return notify.safeErrorMessage(
             err,
             'shops',
             'Không thể lưu hồ sơ gian hàng. Vui lòng thử lại.',
           )
         },
-      },
-    )
+      })
+      .catch(function () {
+        // Đã hiển thị thông báo lỗi qua notify.promise
+      })
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (isSaving) return
+    if (isBusy) return
+    if (isBankHolderMismatch) {
+      notify.error(
+        `Tên chủ tài khoản ngân hàng phải trùng khớp với Họ và tên trên CCCD (${legalName}).`,
+      )
+      return
+    }
     handleSaveProfile(formData)
   }
 
@@ -171,13 +200,14 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
         <div className="flex items-center gap-2">
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isBusy || isBankHolderMismatch}
             className="btn-primary flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSaving && <CircleNotch size={16} className="animate-spin" />}
-            {!isSaving && <FloppyDisk size={16} />}
+            {isBusy && <CircleNotch size={16} className="animate-spin" />}
+            {!isBusy && <FloppyDisk size={16} />}
             {isSaving && <span>Đang lưu...</span>}
-            {!isSaving && <span>Lưu hồ sơ shop</span>}
+            {!isSaving && isUploading && <span>Đang tải ảnh...</span>}
+            {!isBusy && <span>Lưu hồ sơ shop</span>}
           </button>
         </div>
       </div>
@@ -274,9 +304,10 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               aspectClass="aspect-square max-w-[120px]"
               value={formData.logoUrl}
               onChange={(uploadId, previewUrl) => {
-                setFormData({ ...formData, logoUrl: previewUrl })
-                setNewLogoUploadId(uploadId ?? undefined)
+                setFormData((prev) => ({ ...prev, logoUrl: previewUrl }))
+                setLogoUploadId(uploadId)
               }}
+              onUploadingChange={setLogoUploading}
               optional
             />
           </div>
@@ -288,9 +319,10 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               aspectClass="aspect-[3/1] max-w-full"
               value={formData.bannerUrl}
               onChange={(uploadId, previewUrl) => {
-                setFormData({ ...formData, bannerUrl: previewUrl })
-                setNewBannerUploadId(uploadId ?? undefined)
+                setFormData((prev) => ({ ...prev, bannerUrl: previewUrl }))
+                setBannerUploadId(uploadId)
               }}
+              onUploadingChange={setBannerUploading}
               optional
             />
           </div>
@@ -430,6 +462,27 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               </select>
             </div>
 
+            {hasLegalName && (
+              <div>
+                <label
+                  htmlFor="legalNameReadonlyField"
+                  className="mb-1 flex items-center justify-between text-xs font-semibold text-zinc-700 dark:text-zinc-200"
+                >
+                  <span>Họ và tên chủ shop (theo CCCD)</span>
+                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-white/10 dark:text-zinc-400">
+                    Chỉ xem
+                  </span>
+                </label>
+                <input
+                  id="legalNameReadonlyField"
+                  type="text"
+                  readOnly
+                  value={legalName}
+                  className="w-full cursor-not-allowed rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-bold text-zinc-700 uppercase focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-zinc-300"
+                />
+              </div>
+            )}
+
             <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3 text-[11px] leading-relaxed text-sky-900 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-200">
               Thông tin pháp nhân (CCCD / mã số thuế) và loại hình kinh doanh được quản lý trong
               luồng eKYC đăng ký shop, không chỉnh sửa tại đây.
@@ -491,6 +544,24 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
                 onChange={(e) => setFormData({ ...formData, bankHolder: e.target.value })}
                 className="w-full rounded-full border border-zinc-300 bg-white/80 px-3.5 py-2 text-xs text-zinc-900 uppercase focus:border-blue-600 focus:outline-none dark:border-white/15 dark:bg-white/10 dark:text-white"
               />
+              {isBankHolderMatch && (
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle size={14} weight="fill" className="shrink-0" />
+                  <span>Trùng khớp với Họ tên trên CCCD: {legalName}</span>
+                </div>
+              )}
+              {isBankHolderMismatch && (
+                <div
+                  role="alert"
+                  className="mt-2 flex items-start gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+                >
+                  <Warning size={14} weight="bold" className="mt-0.5 shrink-0" />
+                  <span>
+                    Tên chủ tài khoản ngân hàng phải trùng khớp với Họ và tên trên CCCD ({legalName}
+                    ).
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -525,13 +596,14 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
       <div className="flex justify-end pt-2">
         <button
           type="submit"
-          disabled={isSaving}
+          disabled={isBusy || isBankHolderMismatch}
           className="btn-primary flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold shadow transition-colors disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSaving && <CircleNotch size={18} className="animate-spin" />}
-          {!isSaving && <FloppyDisk size={18} />}
+          {isBusy && <CircleNotch size={18} className="animate-spin" />}
+          {!isBusy && <FloppyDisk size={18} />}
           {isSaving && <span>Đang lưu thay đổi...</span>}
-          {!isSaving && <span>Lưu tất cả thay đổi hồ sơ Shop</span>}
+          {!isSaving && isUploading && <span>Đang tải ảnh lên...</span>}
+          {!isBusy && <span>Lưu tất cả thay đổi hồ sơ Shop</span>}
         </button>
       </div>
     </form>
