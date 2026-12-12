@@ -71,7 +71,7 @@ function HeroEmptyBrandCard() {
             <Sparkle size={20} weight="duotone" className="text-indigo-800 dark:text-indigo-300" />
             <p className="mt-2 text-xs font-bold">Gợi ý thông minh</p>
             <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Tìm đồ chuẩn gu cùng DHMQ AI
+              Tìm đồ chuẩn gu cùng Trợ lý DHMQ
             </p>
           </div>
         </div>

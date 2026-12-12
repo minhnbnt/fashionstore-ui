@@ -315,7 +315,7 @@ export default function Search() {
           {pageTitle(filters, currentCategory)}
         </h1>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Khám phá các thiết kế thời trang hiện đại, dẫn đầu xu hướng cùng nét Marketplace
+          Khám phá các thiết kế thời trang hiện đại, dẫn đầu xu hướng cùng DHMQ Marketplace
         </p>
       </div>
 

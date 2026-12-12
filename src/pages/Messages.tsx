@@ -236,7 +236,7 @@ export default function Messages() {
                 className={aiTabButtonClass}
               >
                 <Sparkle size={16} weight="bold" />
-                <span>Trợ lý DHMQ AI</span>
+                <span>Trợ lý DHMQ</span>
               </button>
             </div>
           </div>

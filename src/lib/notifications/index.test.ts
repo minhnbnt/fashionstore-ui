@@ -22,19 +22,54 @@ vi.mock('sonner', function () {
 
 import { TOAST_DURATIONS, classifyError, notify, safeErrorMessage } from './index'
 
+// notify nay tai sonner bang dynamic import: await ham nay de dung hang toast da xep xong.
+async function flushSonner(): Promise<void> {
+  await new Promise<void>(function (resolve) {
+    setTimeout(function () {
+      resolve()
+    }, 0)
+  })
+}
+
 describe('notify facade', () => {
   beforeEach(function () {
     vi.clearAllMocks()
   })
 
-  it('gọi toast.success với thời lượng 3000ms và description/action/id', function () {
+  it('xếp hàng toast bắn trước khi sonner tải xong rồi xả theo thứ tự, id trả về đồng bộ', async function () {
+    const successId = notify.success('Thành công', undefined, { id: 'q-success' })
+    const loadingId = notify.loading('Đang xử lý...', undefined, { id: 'q-loading' })
+    notify.dismiss(loadingId)
+
+    expect(successId).toBe('q-success')
+    expect(loadingId).toBe('q-loading')
+    expect(toastMocks.success).not.toHaveBeenCalled()
+    expect(toastMocks.loading).not.toHaveBeenCalled()
+    expect(toastMocks.dismiss).not.toHaveBeenCalled()
+
+    await flushSonner()
+
+    expect(toastMocks.success).toHaveBeenCalledWith('Thành công', {
+      duration: TOAST_DURATIONS.success,
+      id: 'q-success',
+    })
+    expect(toastMocks.loading).toHaveBeenCalledWith('Đang xử lý...', {
+      duration: TOAST_DURATIONS.loading,
+      id: 'q-loading',
+    })
+    expect(toastMocks.dismiss).toHaveBeenCalledWith('q-loading')
+  })
+
+  it('gọi toast.success với thời lượng 3000ms và description/action/id', async function () {
     const onClick = vi.fn()
     const id = notify.success('Đã thêm vào giỏ hàng', 'Áo sơ mi trắng (M)', {
       id: 'cart-add',
       action: { label: 'Xem giỏ', onClick },
     })
 
-    expect(id).toBe('toast-success-1')
+    await flushSonner()
+
+    expect(id).toBe('cart-add')
     expect(toastMocks.success).toHaveBeenCalledWith('Đã thêm vào giỏ hàng', {
       duration: TOAST_DURATIONS.success,
       description: 'Áo sơ mi trắng (M)',
@@ -44,49 +79,61 @@ describe('notify facade', () => {
     expect(TOAST_DURATIONS.success).toBe(3000)
   })
 
-  it('gọi toast.info với thời lượng 3500ms', function () {
+  it('gọi toast.info với thời lượng 3500ms', async function () {
     const id = notify.info('Cập nhật mới', 'Đơn hàng đã được xác nhận')
 
-    expect(id).toBe('toast-info-1')
+    await flushSonner()
+
+    expect(typeof id).toBe('string')
     expect(toastMocks.info).toHaveBeenCalledWith('Cập nhật mới', {
       duration: 3500,
       description: 'Đơn hàng đã được xác nhận',
+      id,
     })
   })
 
-  it('gọi toast.warning với thời lượng 4500ms', function () {
+  it('gọi toast.warning với thời lượng 4500ms', async function () {
     const id = notify.warning('Sắp hết hàng', undefined, { id: 'stock-warn' })
 
-    expect(id).toBe('toast-warning-1')
+    await flushSonner()
+
+    expect(id).toBe('stock-warn')
     expect(toastMocks.warning).toHaveBeenCalledWith('Sắp hết hàng', {
       duration: 4500,
       id: 'stock-warn',
     })
   })
 
-  it('gọi toast.error với thời lượng 5000ms và cho phép ghi đè duration', function () {
+  it('gọi toast.error với thời lượng 5000ms và cho phép ghi đè duration', async function () {
     const id = notify.error('Thanh toán thất bại', 'Thử lại sau ít phút', { duration: 7000 })
 
-    expect(id).toBe('toast-error-1')
+    await flushSonner()
+
+    expect(typeof id).toBe('string')
     expect(toastMocks.error).toHaveBeenCalledWith('Thanh toán thất bại', {
       duration: 7000,
       description: 'Thử lại sau ít phút',
+      id,
     })
   })
 
-  it('gọi toast.loading với thời lượng Infinity', function () {
+  it('gọi toast.loading với thời lượng Infinity', async function () {
     const id = notify.loading('Đang xử lý đơn hàng...', undefined, { id: 'checkout-op' })
 
-    expect(id).toBe('toast-loading-1')
+    await flushSonner()
+
+    expect(id).toBe('checkout-op')
     expect(toastMocks.loading).toHaveBeenCalledWith('Đang xử lý đơn hàng...', {
       duration: Infinity,
       id: 'checkout-op',
     })
   })
 
-  it('hỗ trợ dedupe id cho cùng một thao tác', function () {
+  it('hỗ trợ dedupe id cho cùng một thao tác', async function () {
     notify.loading('Đang lưu...', undefined, { id: 'save-profile' })
     notify.success('Đã lưu hồ sơ', undefined, { id: 'save-profile' })
+
+    await flushSonner()
 
     expect(toastMocks.loading).toHaveBeenCalledWith('Đang lưu...', {
       duration: Infinity,
@@ -98,9 +145,11 @@ describe('notify facade', () => {
     })
   })
 
-  it('gọi toast.dismiss với id cụ thể hoặc không truyền id', function () {
+  it('gọi toast.dismiss với id cụ thể hoặc không truyền id', async function () {
     notify.dismiss('toast-1')
     notify.dismiss()
+
+    await flushSonner()
 
     expect(toastMocks.dismiss).toHaveBeenNthCalledWith(1, 'toast-1')
     expect(toastMocks.dismiss).toHaveBeenNthCalledWith(2, undefined)
@@ -190,7 +239,7 @@ describe('notify facade', () => {
     })
   })
 
-  it('fromError hiển thị toast lỗi đã lọc an toàn', function () {
+  it('fromError hiển thị toast lỗi đã lọc an toàn', async function () {
     const id = notify.fromError(
       new ApiError(500, 'PSQLException: syntax error at or near SELECT * FROM users'),
       undefined,
@@ -198,7 +247,9 @@ describe('notify facade', () => {
       { id: 'load-list-err' },
     )
 
-    expect(id).toBe('toast-error-1')
+    await flushSonner()
+
+    expect(id).toBe('load-list-err')
     expect(toastMocks.error).toHaveBeenCalledWith('Không thể tải danh sách', {
       duration: 5000,
       id: 'load-list-err',

@@ -273,7 +273,7 @@ function DetailBody({
               )}
             <div className="text-xs text-zinc-600 dark:text-zinc-300">
               <span className="font-semibold text-blue-700 dark:text-sky-300">
-                Đã bật Thử Đồ Ảo AI.
+                Đã bật thử đồ ảo.
               </span>
               <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                 Ảnh phẳng trải trên nền trắng dùng để huấn luyện mô hình ghép trang phục.

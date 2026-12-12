@@ -36,6 +36,7 @@ import {
   SellerStatsCustomersTab,
   SellerStatsProductsTab,
   SellerStatsRevenueTab,
+  SellerVouchersTab,
 } from '../../components/seller-dashboard-tab'
 import { SellerLayout } from '../../components/seller-dashboard-tab/SellerLayout'
 
@@ -52,7 +53,9 @@ function emptyProfile(shopName: string): ShopProfileData {
     slug: '',
     bio: '',
     logoUrl: '',
+    logoUploadId: null,
     bannerUrl: '',
+    bannerUploadId: null,
     phone: '',
     pickupAddress: '',
     city: '',
@@ -126,6 +129,7 @@ export default function ShopDashboard() {
 
   let shopId = ''
   let shopName = ''
+  let shopSlug = ''
   let autoReplyText = FALLBACK_AUTO_REPLY
   let shopReady = false
   let isOwner = false
@@ -134,6 +138,7 @@ export default function ShopDashboard() {
   if (currentMembership !== null) {
     shopId = currentMembership.shopId ?? ''
     shopName = currentMembership.shopName ?? ''
+    shopSlug = currentMembership.shopSlug ?? ''
     shopReady = true
     if (currentMembership.role === 'OWNER') {
       isOwner = true
@@ -354,6 +359,7 @@ export default function ShopDashboard() {
           pendingReturnsCount={pendingReturnsCount}
           lowStockCount={lowStockCount}
           unreadChatCount={unreadChatCount}
+          unansweredQnaCount={unansweredQnaCount}
         />
       )}
 
@@ -412,6 +418,10 @@ export default function ShopDashboard() {
 
       {isTabAllowed && activeTab === 'INVENTORY' && <SellerInventoryTab shopId={shopId} />}
 
+      {isTabAllowed && activeTab === 'VOUCHERS' && (
+        <SellerVouchersTab key={shopId} shopId={shopId} />
+      )}
+
       {isTabAllowed && activeTab === 'ORDERS' && <SellerOrdersTab shopId={shopId} />}
 
       {isTabAllowed && activeTab === 'RETURNS' && (
@@ -446,13 +456,23 @@ export default function ShopDashboard() {
       )}
 
       {isTabAllowed && activeTab === 'DECORATION' && (
-        <SellerDecorationTab shopId={shopId} shopName={shopName} />
+        <SellerDecorationTab shopId={shopId} shopName={shopName} shopSlug={shopSlug} />
       )}
 
       {isTabAllowed && activeTab === 'STAFF' && <SellerStaffTab shopId={shopId} />}
 
-      {isTabAllowed && activeTab === 'PROFILE' && (
-        <SellerProfileTab key={shopId} shopId={shopId} profile={profile} />
+      {isTabAllowed && activeTab === 'PROFILE' && mineQuery.isPending && <TabLoading />}
+
+      {isTabAllowed && activeTab === 'PROFILE' && mineQuery.isError && (
+        <ShopError status={errorStatus(mineQuery.error)} />
+      )}
+
+      {isTabAllowed && activeTab === 'PROFILE' && currentShop !== null && (
+        <SellerProfileTab
+          key={`${shopId}:${currentShop.id ?? ''}`}
+          shopId={shopId}
+          profile={profile}
+        />
       )}
 
       {isTabAllowed && activeTab === 'STATS_REVENUE' && <SellerStatsRevenueTab shopId={shopId} />}

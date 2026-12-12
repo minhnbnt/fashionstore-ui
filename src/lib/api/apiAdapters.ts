@@ -84,6 +84,9 @@ const ERROR_MESSAGES: Record<string, Record<number, string>> = {
   adminStats: {
     403: 'Bạn không có quyền xem số liệu quản trị.',
   },
+  shopOverviewStats: {
+    403: 'Tài khoản của bạn chưa được cấp quyền xem doanh thu của shop.',
+  },
   adminShops: {
     403: 'Bạn không có quyền xem danh sách shop.',
   },

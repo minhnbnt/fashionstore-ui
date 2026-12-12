@@ -1,5 +1,3 @@
-import { toast } from 'sonner'
-
 import { hookErrorMessage } from '@/lib/api/apiAdapters'
 import { ApiError } from '@/lib/api/apiFetch'
 
@@ -83,6 +81,60 @@ function buildToastOptions(
     }
   }
   return result
+}
+
+type SonnerModule = typeof import('sonner')
+
+let sonnerModule: SonnerModule | null = null
+let sonnerPromise: Promise<SonnerModule | null> | null = null
+const pendingToasts: Array<(mod: SonnerModule) => void> = []
+let toastIdSeq = 0
+
+// Tải sonner lười ở lần bắn toast đầu tiên để nó khỏi nằm trong bundle chính;
+// các toast bắn trong lúc đang tải được xếp hàng và xả theo thứ tự khi tải xong.
+function loadSonner(): Promise<SonnerModule | null> {
+  if (sonnerModule !== null) {
+    return Promise.resolve(sonnerModule)
+  }
+  if (sonnerPromise === null) {
+    sonnerPromise = import('sonner').then(
+      function (mod) {
+        sonnerModule = mod
+        const queued = pendingToasts.splice(0, pendingToasts.length)
+        for (const run of queued) {
+          run(mod)
+        }
+        return mod
+      },
+      function () {
+        sonnerPromise = null
+        pendingToasts.length = 0
+        return null
+      },
+    )
+  }
+  return sonnerPromise
+}
+
+function dispatchToast(run: (mod: SonnerModule) => void): void {
+  if (sonnerModule !== null) {
+    run(sonnerModule)
+    return
+  }
+  pendingToasts.push(run)
+  void loadSonner()
+}
+
+function resolveToastId(options: NotifyOptions | undefined): NotifyId {
+  if (options?.id !== undefined) {
+    return options.id
+  }
+  toastIdSeq += 1
+  return 'notify-' + Date.now().toString(36) + '-' + toastIdSeq
+}
+
+function withToastId(options: NotifyOptions | undefined, id: NotifyId): NotifyOptions {
+  return { ...options, id }
 }
 
 export function classifyError(error: unknown): ErrorCategory {
@@ -183,23 +235,48 @@ export function safeErrorMessage(
 
 export const notify = {
   success(title: string, description?: string, options?: NotifyOptions): NotifyId {
-    return toast.success(title, buildToastOptions(TOAST_DURATIONS.success, description, options))
+    const id = resolveToastId(options)
+    const opts = buildToastOptions(TOAST_DURATIONS.success, description, withToastId(options, id))
+    dispatchToast(function (mod) {
+      mod.toast.success(title, opts)
+    })
+    return id
   },
 
   error(title: string, description?: string, options?: NotifyOptions): NotifyId {
-    return toast.error(title, buildToastOptions(TOAST_DURATIONS.error, description, options))
+    const id = resolveToastId(options)
+    const opts = buildToastOptions(TOAST_DURATIONS.error, description, withToastId(options, id))
+    dispatchToast(function (mod) {
+      mod.toast.error(title, opts)
+    })
+    return id
   },
 
   warning(title: string, description?: string, options?: NotifyOptions): NotifyId {
-    return toast.warning(title, buildToastOptions(TOAST_DURATIONS.warning, description, options))
+    const id = resolveToastId(options)
+    const opts = buildToastOptions(TOAST_DURATIONS.warning, description, withToastId(options, id))
+    dispatchToast(function (mod) {
+      mod.toast.warning(title, opts)
+    })
+    return id
   },
 
   info(title: string, description?: string, options?: NotifyOptions): NotifyId {
-    return toast.info(title, buildToastOptions(TOAST_DURATIONS.info, description, options))
+    const id = resolveToastId(options)
+    const opts = buildToastOptions(TOAST_DURATIONS.info, description, withToastId(options, id))
+    dispatchToast(function (mod) {
+      mod.toast.info(title, opts)
+    })
+    return id
   },
 
   loading(title: string, description?: string, options?: NotifyOptions): NotifyId {
-    return toast.loading(title, buildToastOptions(TOAST_DURATIONS.loading, description, options))
+    const id = resolveToastId(options)
+    const opts = buildToastOptions(TOAST_DURATIONS.loading, description, withToastId(options, id))
+    dispatchToast(function (mod) {
+      mod.toast.loading(title, opts)
+    })
+    return id
   },
 
   promise<T>(
@@ -224,42 +301,47 @@ export const notify = {
       errorDuration = options.duration
     }
 
-    const toastResult = toast.promise(targetPromise, {
-      id: options?.id,
-      duration: TOAST_DURATIONS.loading,
-      description: options?.description,
-      action: options?.action,
-      loading: messages.loading,
-      success(data: T) {
-        let message: string
-        if (typeof messages.success === 'function') {
-          message = messages.success(data)
-        } else {
-          message = messages.success
-        }
-        return { message, duration: successDuration }
-      },
-      error(err: unknown) {
-        let message: string
-        if (typeof messages.error === 'function') {
-          message = messages.error(err)
-        } else {
-          message = messages.error
-        }
-        return { message, duration: errorDuration }
-      },
-    })
+    return loadSonner().then(function (mod) {
+      if (mod === null) {
+        return targetPromise
+      }
+      const toastResult = mod.toast.promise(targetPromise, {
+        id: options?.id,
+        duration: TOAST_DURATIONS.loading,
+        description: options?.description,
+        action: options?.action,
+        loading: messages.loading,
+        success(data: T) {
+          let message: string
+          if (typeof messages.success === 'function') {
+            message = messages.success(data)
+          } else {
+            message = messages.success
+          }
+          return { message, duration: successDuration }
+        },
+        error(err: unknown) {
+          let message: string
+          if (typeof messages.error === 'function') {
+            message = messages.error(err)
+          } else {
+            message = messages.error
+          }
+          return { message, duration: errorDuration }
+        },
+      })
 
-    if (
-      toastResult !== null &&
-      toastResult !== undefined &&
-      typeof toastResult === 'object' &&
-      'unwrap' in toastResult &&
-      typeof toastResult.unwrap === 'function'
-    ) {
-      return toastResult.unwrap()
-    }
-    return targetPromise
+      if (
+        toastResult !== null &&
+        toastResult !== undefined &&
+        typeof toastResult === 'object' &&
+        'unwrap' in toastResult &&
+        typeof toastResult.unwrap === 'function'
+      ) {
+        return toastResult.unwrap()
+      }
+      return targetPromise
+    })
   },
 
   classifyError,
@@ -277,7 +359,9 @@ export const notify = {
   },
 
   dismiss(id?: NotifyId): void {
-    toast.dismiss(id)
+    dispatchToast(function (mod) {
+      mod.toast.dismiss(id)
+    })
   },
 }
 

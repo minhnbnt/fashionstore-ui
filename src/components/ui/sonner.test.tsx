@@ -60,10 +60,10 @@ describe('AppToaster', () => {
     cleanup()
   })
 
-  it('render với cấu hình top-right, closeButton và light theme', function () {
+  it('render với cấu hình top-right, closeButton và light theme', async function () {
     render(<AppToaster />)
 
-    const el = screen.getByTestId('app-toaster')
+    const el = await screen.findByTestId('app-toaster')
     expect(el.getAttribute('data-position')).toBe('top-right')
     expect(el.getAttribute('data-close-button')).toBe('true')
     expect(el.getAttribute('data-theme')).toBe('light')
@@ -81,11 +81,11 @@ describe('AppToaster', () => {
     expect(capturedProps.latest?.icons?.loading).toBeDefined()
   })
 
-  it('đồng bộ dark theme từ useTheme và tuân thủ token design system + màu semantic theo trạng thái', function () {
+  it('đồng bộ dark theme từ useTheme và tuân thủ token design system + màu semantic theo trạng thái', async function () {
     themeState.theme = 'dark'
     render(<AppToaster />)
 
-    const el = screen.getByTestId('app-toaster')
+    const el = await screen.findByTestId('app-toaster')
     expect(el.getAttribute('data-theme')).toBe('dark')
 
     const classNames = capturedProps.latest?.toastOptions?.classNames

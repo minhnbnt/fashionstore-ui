@@ -35,9 +35,14 @@ vi.mock('@generated/endpoints/chat/chat', () => ({
   useMyConversations: vi.fn(),
 }))
 
-vi.mock('./NotificationBell', () => ({
-  default: () => <div data-testid="notification-bell" />,
-}))
+vi.mock('./NotificationBell', async () => {
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 50)
+  })
+  return {
+    default: () => <div data-testid="notification-bell" />,
+  }
+})
 
 import { useMyConversations } from '@generated/endpoints/chat/chat'
 
@@ -63,6 +68,33 @@ describe('Header Messages Link & Badge', () => {
     cleanup()
   })
 
+  it('hiện placeholder chuông trong lúc NotificationBell đang tải rồi thay bằng chuông thật; khách chưa đăng nhập không thấy cả hai', async () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: { user: { id: 'user-1', email: 'test@example.com' } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+    vi.mocked(useMyConversations).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMyConversations>)
+
+    renderWithClient(<Header />)
+
+    expect(screen.getByTestId('notification-bell-fallback')).toBeTruthy()
+    expect(await screen.findByTestId('notification-bell')).toBeTruthy()
+
+    cleanup()
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: null,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSessionQuery>)
+
+    renderWithClient(<Header />)
+
+    expect(screen.queryByTestId('notification-bell-fallback')).toBeNull()
+    expect(screen.queryByTestId('notification-bell')).toBeNull()
+  })
+
   it('renders link to /messages without badge when user is guest', () => {
     vi.mocked(useSessionQuery).mockReturnValue({
       data: null,
@@ -80,7 +112,7 @@ describe('Header Messages Link & Badge', () => {
     expect(screen.queryByTestId('header-messages-badge')).toBeNull()
   })
 
-  it('renders unread badge when logged in and unread messages exist', () => {
+  it('renders unread badge when logged in and unread messages exist', async () => {
     vi.mocked(useSessionQuery).mockReturnValue({
       data: { user: { id: 'user-1', email: 'test@example.com' } },
       isLoading: false,
@@ -98,7 +130,7 @@ describe('Header Messages Link & Badge', () => {
 
     renderWithClient(<Header />)
 
-    const badge = screen.getByTestId('header-messages-badge')
+    const badge = await screen.findByTestId('header-messages-badge')
     expect(badge.textContent).toBe('8')
   })
 })

@@ -19,6 +19,7 @@ import {
   SignOut,
   Star,
   Storefront,
+  Ticket,
   UsersThree,
   Wallet,
 } from '@phosphor-icons/react'
@@ -65,7 +66,7 @@ function getPageMeta(activeTab: SellerTabId): PageMeta {
     return {
       title: 'Tổng quan gian hàng',
       description:
-        'Theo dõi việc cần làm, doanh thu trong ngày và cảnh báo vận hành theo thời gian thực.',
+        'Doanh số, đơn hàng, lượt truy cập so với kỳ trước, việc cần xử lý và chất lượng phục vụ của shop.',
     }
   }
   if (activeTab === 'PRODUCTS') {
@@ -90,6 +91,13 @@ function getPageMeta(activeTab: SellerTabId): PageMeta {
     return {
       title: 'Quản lý tồn kho & SKU',
       description: 'Theo dõi số lượng tồn kho theo từng phân loại và nhật ký biến động xuất nhập.',
+    }
+  }
+  if (activeTab === 'VOUCHERS') {
+    return {
+      title: 'Mã giảm giá của Shop',
+      description:
+        'Tạo và quản lý các chương trình mã giảm giá theo số tiền hoặc phần trăm cho gian hàng.',
     }
   }
   if (activeTab === 'ORDERS') {
@@ -156,7 +164,7 @@ function getPageMeta(activeTab: SellerTabId): PageMeta {
     return {
       title: 'Thống kê doanh thu',
       description:
-        'Phân tích dòng tiền theo chu kỳ, danh mục, phương thức thanh toán và xuất báo cáo Excel.',
+        'Doanh thu, số đơn và giá trị đơn so với kỳ trước, kết quả giao/hủy/hoàn, doanh thu theo danh mục và xuất Excel.',
     }
   }
   if (activeTab === 'STATS_PRODUCTS') {
@@ -169,7 +177,7 @@ function getPageMeta(activeTab: SellerTabId): PageMeta {
   return {
     title: 'Phân tích khách hàng',
     description:
-      'Theo dõi khách hàng mới, tỷ lệ giữ chân, người theo dõi và nhóm khách hàng thân thiết.',
+      'Khách đã mua, tỷ lệ mua lại, người theo dõi mới so với kỳ trước và nhóm khách chi tiêu nhiều nhất.',
   }
 }
 
@@ -216,6 +224,9 @@ function buildBreadcrumbs(
       }
     }
     return [root, parent, { label: 'Quản lý tồn kho & SKU' }]
+  }
+  if (activeTab === 'VOUCHERS') {
+    return [root, { label: 'Kênh Marketing & Khuyến mãi' }, { label: 'Mã giảm giá của Shop' }]
   }
   if (activeTab === 'ORDERS') {
     return [root, { label: 'Quản lý đơn hàng' }, { label: 'Danh sách đơn hàng' }]
@@ -333,6 +344,11 @@ export function SellerLayout({
           icon: Archive,
           badgeCount: lowStockCount,
           badgeColor: 'bg-amber-600',
+        },
+        {
+          id: 'VOUCHERS',
+          label: 'Mã giảm giá',
+          icon: Ticket,
         },
       ],
     },

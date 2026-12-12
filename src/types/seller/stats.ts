@@ -1,26 +1,8 @@
-export interface DashboardData {
-  todayRevenue: number
-  todayOrders: number
-  pendingOrders: number
-  shopVisits: number
-  yesterdayRevenue: number
-  yesterdayOrders: number
-  revenueChangePercent: number
-  ordersChangeCount: number
-}
-
 export interface PerformanceData {
   chatResponseRate: number
   cancelRate: number
   onTimeDeliveryRate: number
   avgRating: number
-}
-
-export interface AlertData {
-  type: string
-  message: string
-  count: number
-  severity: 'INFO' | 'WARNING' | 'DANGER'
 }
 
 export interface RevenueChartPoint {
@@ -35,12 +17,6 @@ export interface RevenueCategoryItem {
   revenue: number
   quantity: number
   percentage: number
-}
-
-export interface RevenuePaymentItem {
-  paymentMethod: string
-  revenue: number
-  orderCount: number
 }
 
 export interface OrderStatusSummaryData {
@@ -80,3 +56,6 @@ export interface TopCustomerItem {
   orderCount: number
   lastOrderAt: string
 }
+
+/** Chỉ số theo ngày của trang tổng quan shop, trùng tên trường trong `ShopDailyStatResponse`. */
+export type ShopTrendMetric = 'orderValue' | 'orders' | 'visits' | 'newFollowers'

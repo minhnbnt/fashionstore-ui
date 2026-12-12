@@ -176,29 +176,29 @@ describe('ChatDock — 2 tab trong 1 panel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mở khung chat' }))
 
-    expect(screen.getByRole('button', { name: 'Trợ lý AI' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Trợ lý' })).toBeTruthy()
     expect(screen.getByText('Trao đổi trực tiếp với các shop bạn quan tâm')).toBeTruthy()
   })
 
-  it('guest chỉ thấy tab Trợ lý AI, không thấy tab Tin nhắn', async function () {
+  it('guest chỉ thấy tab Trợ lý, không thấy tab Tin nhắn', async function () {
     mocks.session = undefined
     const user = userEvent.setup()
     renderDock()
 
     await user.click(screen.getByRole('button', { name: 'Mở khung chat' }))
 
-    expect(screen.getByRole('button', { name: 'Trợ lý AI' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Trợ lý' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Tin nhắn' })).toBeNull()
     expect(screen.queryByText('Trao đổi trực tiếp với các shop bạn quan tâm')).toBeNull()
   })
 
-  it('buyer chuyển sang tab Trợ lý AI → hiện ô nhập agent', async function () {
+  it('buyer chuyển sang tab Trợ lý → hiện ô nhập agent', async function () {
     const user = userEvent.setup()
     vi.mocked(useMyConversations).mockReturnValue(conversationsOf(0))
     renderDock({ config: configFixture(), transport: transportOf([]) })
 
     await user.click(screen.getByRole('button', { name: 'Mở khung chat' }))
-    await user.click(screen.getByRole('button', { name: 'Trợ lý AI' }))
+    await user.click(screen.getByRole('button', { name: 'Trợ lý' }))
 
     // Chunk agent lazy-load — full-suite chạy song song có thể chậm hơn 1s mặc định
     expect(
@@ -214,7 +214,7 @@ describe('ChatDock — 2 tab trong 1 panel', () => {
     renderDock({ config: configFixture(), transport: transportOf([]) })
 
     await user.click(screen.getByRole('button', { name: 'Mở khung chat' }))
-    await user.click(screen.getByRole('button', { name: 'Trợ lý AI' }))
+    await user.click(screen.getByRole('button', { name: 'Trợ lý' }))
     await screen.findByPlaceholderText('Mô tả món bạn muốn tìm…', {}, { timeout: 5000 })
     await user.click(screen.getByRole('button', { name: 'Tin nhắn' }))
 

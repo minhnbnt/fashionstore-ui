@@ -2,7 +2,7 @@ import { urlOrPlaceholder } from '../api/apiAdapters'
 import { formatDateTime } from '../format'
 import { cancelReasonLabel } from '../order/orderMonitoring'
 
-import type { DecorationBlock } from '@/types/seller'
+import type { BannerSlideItem, DecorationBlock } from '@/types/seller'
 import type {
   ChatConversationItem,
   ChatMessageItem,
@@ -603,12 +603,11 @@ export function decorationBlocks(decoration: DecorationResponse | undefined): De
             if (typeof bRec['linkUrl'] === 'string') {
               linkUrl = bRec['linkUrl']
             }
-            banners.push({
-              id: bannerId,
-              imageUrl,
-              title,
-              linkUrl,
-            })
+            const slide: BannerSlideItem = { id: bannerId, imageUrl, title, linkUrl }
+            if (typeof bRec['uploadId'] === 'string') {
+              slide.uploadId = bRec['uploadId']
+            }
+            banners.push(slide)
           }
         }
       }
@@ -634,6 +633,16 @@ export function decorationBlocks(decoration: DecorationResponse | undefined): De
       let videoUrl: string | undefined
       if (typeof record['videoUrl'] === 'string') {
         videoUrl = record['videoUrl']
+      }
+
+      let videoUploadId: string | undefined
+      if (typeof record['videoUploadId'] === 'string') {
+        videoUploadId = record['videoUploadId']
+      }
+
+      let categoryId: string | undefined
+      if (typeof record['categoryId'] === 'string' && record['categoryId'] !== '') {
+        categoryId = record['categoryId']
       }
 
       let blockId = `block-${blocks.length + 1}`
@@ -666,6 +675,12 @@ export function decorationBlocks(decoration: DecorationResponse | undefined): De
       if (videoUrl !== undefined) {
         block.videoUrl = videoUrl
       }
+      if (videoUploadId !== undefined) {
+        block.videoUploadId = videoUploadId
+      }
+      if (categoryId !== undefined) {
+        block.categoryId = categoryId
+      }
       blocks.push(block)
     }
     return blocks
@@ -680,20 +695,26 @@ export function decorationDraftJson(blocks: DecorationBlock[]): string {
 
 export function shopProfile(shop: ShopResponse): ShopProfileData {
   let businessType: ShopProfileData['businessType'] = 'INDIVIDUAL'
-  if (shop.sellerType === 'BUSINESS') {
+  if (shop.sellerType === 'BUSINESS' || shop.sellerType === 'CORPORATE') {
     businessType = 'BUSINESS'
+  }
+  let daysToShip = 2
+  if (shop.processingDays === 1 || shop.processingDays === 2 || shop.processingDays === 3) {
+    daysToShip = shop.processingDays
   }
   return {
     shopName: safeText(shop.name),
     slug: safeText(shop.slug),
     bio: safeText(shop.description),
-    logoUrl: urlOrPlaceholder(shop.logoUrl),
-    bannerUrl: urlOrPlaceholder(shop.bannerUrl),
+    logoUrl: safeText(shop.logoUrl),
+    logoUploadId: shop.logoUploadId ?? null,
+    bannerUrl: safeText(shop.bannerUrl),
+    bannerUploadId: shop.bannerUploadId ?? null,
     phone: safeText(shop.phone),
     pickupAddress: safeText(shop.address),
     // API khong co truong rieng cho thanh pho
     city: '',
-    daysToShip: shop.processingDays ?? 2,
+    daysToShip,
     businessType,
     // Thông tin pháp nhân (legalName, idNumber, taxCode) nằm ở luồng eKYC, không còn trên profile
     isVerified: shop.kycStatus === 'VERIFIED',

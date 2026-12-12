@@ -55,7 +55,7 @@ import type { ChatMessageResponse } from '@generated/model/chatMessageResponse'
 import type { ProductResponse } from '@generated/model/productResponse'
 import type { ChatTransport } from 'ai'
 
-// Tab trợ lý AI nặng (chunk ai-vendor ~430KB) nên lazy-load lần đầu mở tab.
+// Tab trợ lý nặng (chunk ai-vendor ~430KB) nên lazy-load lần đầu mở tab.
 const AgentTab = lazy(() => import('./AgentTab'))
 
 export type ChatTab = 'agent' | 'messages'
@@ -821,7 +821,7 @@ function ChatDockBody(props: ChatDockProps) {
                 className={tabClass(activeTab === 'agent')}
               >
                 <Sparkle size={13} weight="bold" />
-                Trợ lý AI
+                Trợ lý
               </button>
               {isLoggedIn && (
                 <button
@@ -902,7 +902,7 @@ function ChatDockBody(props: ChatDockProps) {
   )
 }
 
-/** ChatDock — một nút chat duy nhất góc phải: tab "Trợ lý AI" (agent tìm sản phẩm,
+/** ChatDock — một nút chat duy nhất góc phải: tab "Trợ lý" (agent tìm sản phẩm,
  *  dùng được mọi trang) và tab "Tin nhắn" (chat realtime với shop, cần đăng nhập).
  *  Điều kiện ẩn/hiện theo route/role nằm ở ChatDockGate — file này chỉ lo UI. */
 export default function ChatDock(props: ChatDockProps) {

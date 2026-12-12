@@ -383,9 +383,14 @@ export default function AdminHolidays() {
             {sync.isPending && <span>Đang đồng bộ…</span>}
             {sync.isPending === false && <span>Đồng bộ năm {year}</span>}
           </button>
-          {listQuery.isSuccess && syncConfigured === false && (
+          {listQuery.isSuccess && syncConfigured === false && lastSync?.status !== 'SUCCESS' && (
             <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
               Server chưa cấu hình CALENDARIFIC_API_KEY nên chưa đồng bộ được.
+            </p>
+          )}
+          {listQuery.isSuccess && lastSync?.status === 'SUCCESS' && (
+            <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              Dữ liệu lịch nghỉ lễ năm {year} đã được đồng bộ và áp dụng cho công thức tính SLA.
             </p>
           )}
         </section>

@@ -31,7 +31,7 @@ function Reveal(props: { children: React.ReactNode; delay?: number }) {
     <motion.div
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
+      viewport={{ once: true, amount: 0.05 }}
       transition={{ duration: 0.6, delay: props.delay || 0, ease: [0.16, 1, 0.3, 1] }}
     >
       {props.children}
@@ -47,7 +47,7 @@ function handleImageError(event: React.SyntheticEvent<HTMLImageElement>) {
 }
 
 export function LogoStrip() {
-  const logos = ['UNIQLO-style', 'adidas-style', 'local brand', 'BTSS', 'nét lab']
+  const logos = ['DHMQ Atelier', 'LifeWear Studio', 'Active Urban', 'Local Brand VN', 'Linen House']
   return (
     <section className="border-y border-sky-100 bg-white/60 dark:border-white/10 dark:bg-white/5">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-center gap-x-10 gap-y-2 px-4 py-4 text-sm font-semibold text-zinc-400">
@@ -85,9 +85,20 @@ export function CategoryBento(props: { onSelect: (category: CategoryResponse) =>
   if (first === undefined) {
     return null
   }
-  // TODO(mock): backend chưa có ảnh danh mục nên dùng ảnh placeholder theo slug
+  const assetsBase =
+    (import.meta.env.VITE_ASSETS_URL as string | undefined) ?? 'http://localhost:9000/fashionstore'
+  const categoryPhotoMap: Record<string, string> = {
+    ao: `${assetsBase}/imports/images/uniqlo/487277.jpg`,
+    'vay-dam': `${assetsBase}/imports/images/uniqlo/487995.jpg`,
+    'ao-khoac': `${assetsBase}/imports/images/uniqlo/469956.jpg`,
+    quan: `${assetsBase}/imports/images/uniqlo/455476.jpg`,
+    'phu-kien': `${assetsBase}/imports/images/uniqlo/486199.jpg`,
+  }
   function categoryImage(slug: string | undefined): string {
-    return `https://picsum.photos/seed/net-${slug ?? 'all'}/600/700`
+    if (slug !== undefined && categoryPhotoMap[slug] !== undefined) {
+      return categoryPhotoMap[slug]
+    }
+    return `${assetsBase}/imports/images/uniqlo/486167.jpg`
   }
   return (
     <section id="categories" className="mx-auto max-w-[1400px] scroll-mt-24 px-4 py-12">
@@ -268,22 +279,24 @@ export function DealMarquee() {
 }
 
 export function Editorial() {
+  const assetsBase =
+    (import.meta.env.VITE_ASSETS_URL as string | undefined) ?? 'http://localhost:9000/fashionstore'
   return (
     <section className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-12 lg:grid-cols-2">
       <img
-        src="https://picsum.photos/seed/net-editorial/900/700"
-        alt="Bộ sưu tập nét thu đông"
+        src={`${assetsBase}/imports/images/uniqlo/449753.jpg`}
+        alt="Bộ sưu tập DHMQ thu đông"
         loading="lazy"
         onError={handleImageError}
-        className="h-80 w-full rounded-3xl object-cover shadow-xl shadow-sky-200 lg:h-[440px] dark:shadow-black/60"
+        className="h-80 w-full rounded-3xl object-cover object-top shadow-xl shadow-sky-200 lg:h-[440px] dark:shadow-black/60"
       />
       <Reveal>
         <h2 className="text-3xl font-extrabold tracking-tighter md:text-4xl">
-          Học Uniqlo về chất, <span className="text-gradient">học Adidas về lửa</span>
+          Tối giản phom dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
         </h2>
         <p className="mt-3 max-w-[55ch] leading-relaxed text-zinc-600 dark:text-zinc-300">
-          Phom tối giản dễ mặc mỗi ngày, điểm thêm chi tiết street-sport để không nhạt. Chất cotton,
-          dạ, denim chọn kỹ từng lô.
+          Thiết kế ứng dụng dễ mặc mỗi ngày, tích hợp trợ lý mua sắm và phòng thử đồ ảo giúp bạn
+          chọn đúng phong cách trước khi đặt mua.
         </p>
         <div className="mt-6 grid grid-cols-3 gap-3 text-center">
           <div className="rounded-3xl border border-sky-100 bg-white/70 p-4 dark:border-white/10 dark:bg-white/5">
@@ -369,9 +382,9 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-8 md:grid-cols-5">
         <div>
           <p className="text-2xl font-extrabold text-white">
-            nét<span className="text-sky-400">.</span>
+            DHMQ<span className="text-sky-400">.</span>
           </p>
-          <p className="mt-2 text-sm text-zinc-400">Mặc đẹp là nét riêng của bạn.</p>
+          <p className="mt-2 text-sm text-zinc-400">Thời trang hiện đại &amp; đa phong cách.</p>
           {aboutLinks.length > 0 && (
             <ul className="mt-3 space-y-2 text-sm">
               <FooterPageLinks links={aboutLinks} />
@@ -435,7 +448,7 @@ export function Footer() {
         </div>
       </div>
       <p className="mx-auto mt-10 max-w-[1400px] border-t border-white/10 pt-5 text-xs text-zinc-500">
-        © 2026 nét. Ảnh demo từ picsum.
+        © 2026 DHMQ Marketplace.
       </p>
     </footer>
   )

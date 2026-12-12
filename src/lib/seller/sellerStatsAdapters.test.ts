@@ -1,63 +1,22 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  alertItems,
   customerAnalyticsData,
-  dashboardData,
   orderStatusSummaryData,
   performanceData,
   productAnalyticsItems,
   revenueCategoryItems,
   revenueChartPoints,
-  revenuePaymentItems,
   topCustomerItems,
 } from './sellerStatsAdapters'
 
-import type { AlertResponse } from '@generated/model/alertResponse'
 import type { CustomerStatsResponse } from '@generated/model/customerStatsResponse'
 import type { DailyRevenueResponse } from '@generated/model/dailyRevenueResponse'
 import type { OrderStatusSummaryResponse } from '@generated/model/orderStatusSummaryResponse'
 import type { ProductStatsResponse } from '@generated/model/productStatsResponse'
 import type { RevenueByCategoryResponse } from '@generated/model/revenueByCategoryResponse'
-import type { RevenueByPaymentResponse } from '@generated/model/revenueByPaymentResponse'
-import type { ShopDashboardResponse } from '@generated/model/shopDashboardResponse'
 import type { ShopPerformanceResponse } from '@generated/model/shopPerformanceResponse'
 import type { TopCustomerResponse } from '@generated/model/topCustomerResponse'
-
-describe('dashboardData', () => {
-  it('tinh phan tram thay doi doanh thu chinh xac khi hom qua co doanh thu', () => {
-    const res: ShopDashboardResponse = {
-      todayRevenue: 120000,
-      todayOrders: 12,
-      pendingOrders: 3,
-      shopVisits: 150,
-      yesterdayRevenue: 100000,
-      yesterdayOrders: 10,
-    }
-    const data = dashboardData(res)
-    expect(data.todayRevenue).toBe(120000)
-    expect(data.revenueChangePercent).toBe(20)
-    expect(data.ordersChangeCount).toBe(2)
-  })
-
-  it('xu ly khi hom qua doanh thu = 0 va hom nay > 0', () => {
-    const res: ShopDashboardResponse = {
-      todayRevenue: 50000,
-      yesterdayRevenue: 0,
-      todayOrders: 5,
-      yesterdayOrders: 0,
-    }
-    const data = dashboardData(res)
-    expect(data.revenueChangePercent).toBe(100)
-  })
-
-  it('tra ve default 0 khi response null hoac undefined', () => {
-    const data = dashboardData(null)
-    expect(data.todayRevenue).toBe(0)
-    expect(data.revenueChangePercent).toBe(0)
-    expect(data.ordersChangeCount).toBe(0)
-  })
-})
 
 describe('performanceData', () => {
   it('clamp cac ty le giua 0 va 1, danh gia giua 0 va 5', () => {
@@ -78,29 +37,6 @@ describe('performanceData', () => {
     const data = performanceData(undefined)
     expect(data.chatResponseRate).toBe(0)
     expect(data.avgRating).toBe(0)
-  })
-})
-
-describe('alertItems', () => {
-  it('loc bo cac canh bao co count <= 0', () => {
-    const alerts: AlertResponse[] = [
-      { type: 'PENDING_ORDER', message: '3 đơn cần xử lý', count: 3, severity: 'WARNING' },
-      { type: 'OUT_OF_STOCK', message: 'Hết hàng', count: 0, severity: 'DANGER' },
-      { type: 'RETURN_REQUEST', message: '1 yêu cầu trả hàng', count: 1, severity: 'INFO' },
-    ]
-    const items = alertItems(alerts)
-    expect(items.length).toBe(2)
-    expect(items[0]?.count).toBe(3)
-    expect(items[0]?.severity).toBe('WARNING')
-    expect(items[1]?.count).toBe(1)
-  })
-
-  it('chuan hoa severity khong hop le thanh INFO', () => {
-    const alerts: AlertResponse[] = [
-      { type: 'UNKNOWN', message: 'Test', count: 2, severity: 'OTHER' },
-    ]
-    const items = alertItems(alerts)
-    expect(items[0]?.severity).toBe('INFO')
   })
 })
 
@@ -141,17 +77,6 @@ describe('revenueCategoryItems', () => {
     expect(items[0]?.percentage).toBe(60)
     expect(items[1]?.categoryName).toBe('Quần Jeans')
     expect(items[1]?.percentage).toBe(40)
-  })
-})
-
-describe('revenuePaymentItems', () => {
-  it('chuyen doi RevenueByPaymentResponse danh sach', () => {
-    const list: RevenueByPaymentResponse[] = [
-      { paymentMethod: 'COD', revenue: 400000, orderCount: 4 },
-    ]
-    const items = revenuePaymentItems(list)
-    expect(items[0]?.paymentMethod).toBe('COD')
-    expect(items[0]?.revenue).toBe(400000)
   })
 })
 
