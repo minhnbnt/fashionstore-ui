@@ -143,14 +143,31 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
   it('hiển thị cảnh báo chuyển thiếu tiền khi phiên ở trạng thái UNDERPAID', () => {
     sessionState.value = sampleSession({
       status: 'UNDERPAID',
-      receivedAmount: 374000,
+      receivedAmount: 200000,
       refundStatus: 'PENDING',
-      refundAmount: 374000,
+      refundAmount: 200000,
     })
 
     renderVietQrPayment()
 
     expect(screen.getByText(/Hệ thống ghi nhận bạn đã chuyển thiếu tiền/i)).toBeTruthy()
-    expect(screen.getAllByText(/374\.000 ₫/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/200\.000 ₫/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Còn thiếu/i)).toBeTruthy()
+    expect(screen.getByText(/548\.000 ₫/)).toBeTruthy()
+
+    const firstCallArgs = mockUseGetVietQrSession.mock.calls[0] as unknown[] | undefined
+    const optionsArg = firstCallArgs?.[1] as
+      | {
+          query?: {
+            refetchInterval?: (query: {
+              state: { data?: { status: number; data: VietQrSessionResponse } }
+            }) => number | false
+          }
+        }
+      | undefined
+    const interval = optionsArg?.query?.refetchInterval?.({
+      state: { data: { status: 200, data: sessionState.value } },
+    })
+    expect(interval).toBe(3000)
   })
 })
