@@ -40,7 +40,11 @@ export async function refreshAuthSession(): Promise<Session | null> {
 }
 
 export async function signInWithPassword(creds: Credentials): Promise<Session | null> {
-  const { data, error } = await getAuthClient().signInWithPassword(creds)
+  const { data, error } = await getAuthClient().signInWithPassword({
+    email: creds.email,
+    password: creds.password,
+    options: { captchaToken: creds.captchaToken },
+  })
   if (error !== null) {
     throw error
   }
@@ -48,7 +52,11 @@ export async function signInWithPassword(creds: Credentials): Promise<Session | 
 }
 
 export async function signUpWithPassword(creds: Credentials): Promise<Session | null> {
-  const { data, error } = await getAuthClient().signUp(creds)
+  const { data, error } = await getAuthClient().signUp({
+    email: creds.email,
+    password: creds.password,
+    options: { captchaToken: creds.captchaToken },
+  })
   if (error !== null) {
     throw error
   }
@@ -62,9 +70,10 @@ export async function signOutEverywhere(): Promise<void> {
   }
 }
 
-export async function sendPasswordReset(email: string): Promise<void> {
+export async function sendPasswordReset(email: string, captchaToken?: string): Promise<void> {
   const { error } = await getAuthClient().resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/reset-password`,
+    captchaToken,
   })
   if (error !== null) {
     throw error
@@ -163,6 +172,9 @@ export function friendlyAuthError(error: unknown): string {
     }
     if (message.includes('Token has expired') || message.includes('token has expired')) {
       return 'Liên kết khôi phục đã hết hạn. Vui lòng yêu cầu lại.'
+    }
+    if (message.includes('captcha')) {
+      return 'Xác minh bảo mật không thành công. Vui lòng thử lại.'
     }
   }
   return 'Đã xảy ra lỗi. Vui lòng thử lại sau.'

@@ -67,6 +67,14 @@ describe('friendlyAuthError', () => {
     )
   })
 
+  it('captcha bi tu choi thi bao loi xac minh', () => {
+    expect(
+      friendlyAuthError({
+        message: 'captcha protection: request disallowed (timeout-or-duplicate)',
+      }),
+    ).toBe('Xác minh bảo mật không thành công. Vui lòng thử lại.')
+  })
+
   it('loi la thi bao chung', () => {
     expect(friendlyAuthError({ message: 'Something weird' })).toBe(
       'Đã xảy ra lỗi. Vui lòng thử lại sau.',

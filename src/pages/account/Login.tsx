@@ -15,6 +15,7 @@ import {
 import { notify } from '@/lib/notifications'
 import { cn, INPUT_CLASS, segmentedItemClass, segmentedTrackClass } from '@/lib/ui/styles'
 
+import CaptchaGate from '../../components/account/CaptchaGate'
 import {
   usePasswordReset,
   useSignIn,
@@ -28,8 +29,9 @@ import {
   getRoleFromSession,
   validateLoginInput,
 } from '../../lib/auth'
+import { getCaptchaKey } from '../../lib/captcha'
 
-import type { Mode } from '@/types/auth'
+import type { Credentials, Mode } from '@/types/auth'
 
 const PERKS = [
   { icon: Truck, text: 'Miễn phí vận chuyển cho đơn từ 500K' },
@@ -95,6 +97,8 @@ export default function Login() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [showCaptcha, setShowCaptcha] = useState(false)
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -120,6 +124,7 @@ export default function Login() {
   }
 
   const busy = signIn.isPending || signUp.isPending || reset.isPending || googleSignIn.isPending
+  const captchaKey = getCaptchaKey()
 
   let inputType = 'password'
   let passwordToggleLabel = 'Hiện mật khẩu'
@@ -145,55 +150,52 @@ export default function Login() {
     setConfirmPassword('')
     setFormError(null)
     setNotice(null)
+    setCaptchaToken(null)
+    setShowCaptcha(false)
     signIn.reset()
     signUp.reset()
     reset.reset()
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  function handleCaptchaError() {
+    setShowCaptcha(false)
+    setCaptchaToken(null)
+    setFormError('Xác minh bảo mật không thành công. Vui lòng thử lại.')
+  }
 
-    if (mode === 'forgot') {
-      if (email.trim() === '') {
-        setFormError('Vui lòng nhập email.')
-        return
-      }
-      if (email.includes('@') === false) {
-        setFormError('Email chưa đúng định dạng.')
-        return
-      }
-      setFormError(null)
-      reset.mutate(email.trim(), {
-        onSuccess: function () {
-          setNotice(
-            'Liên kết đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
-          )
-        },
-        onError: function (err) {
-          setFormError(friendlyAuthError(err))
-        },
-      })
-      return
-    }
-
-    const invalid = validateLoginInput(email, password)
-    if (invalid !== null) {
-      setFormError(invalid)
-      return
-    }
-    if (mode === 'signup') {
-      if (confirmPassword === '') {
-        setFormError('Vui lòng xác nhận lại mật khẩu.')
-        return
-      }
-      if (confirmPassword !== password) {
-        setFormError('Mật khẩu xác nhận không khớp.')
-        return
-      }
-    }
+  function handleCaptchaVerify(token: string) {
+    setShowCaptcha(false)
     setFormError(null)
     setNotice(null)
-    const creds = { email: email.trim(), password }
+    // Hoàn thành captcha là đi luôn, không bắt bấm nút lần hai.
+    submitWithCaptcha(token)
+  }
+
+  function submitWithCaptcha(token: string | undefined) {
+    // Token Turnstile chỉ dùng được một lần: dùng xong là bỏ, lỗi hay thành công cũng vậy.
+    setCaptchaToken(null)
+
+    if (mode === 'forgot') {
+      reset.mutate(
+        { email: email.trim(), captchaToken: token },
+        {
+          onSuccess: function () {
+            setNotice(
+              'Liên kết đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
+            )
+          },
+          onError: function (err) {
+            setFormError(friendlyAuthError(err))
+          },
+        },
+      )
+      return
+    }
+
+    const creds: Credentials = { email: email.trim(), password }
+    if (token !== undefined) {
+      creds.captchaToken = token
+    }
     if (mode === 'login') {
       signIn.mutate(creds, {
         onSuccess: function (newSession) {
@@ -227,6 +229,53 @@ export default function Login() {
         setFormError(friendlyAuthError(err))
       },
     })
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+
+    if (mode === 'forgot') {
+      if (email.trim() === '') {
+        setFormError('Vui lòng nhập email.')
+        return
+      }
+      if (email.includes('@') === false) {
+        setFormError('Email chưa đúng định dạng.')
+        return
+      }
+    } else {
+      const invalid = validateLoginInput(email, password)
+      if (invalid !== null) {
+        setFormError(invalid)
+        return
+      }
+      if (mode === 'signup') {
+        if (confirmPassword === '') {
+          setFormError('Vui lòng xác nhận lại mật khẩu.')
+          return
+        }
+        if (confirmPassword !== password) {
+          setFormError('Mật khẩu xác nhận không khớp.')
+          return
+        }
+      }
+    }
+
+    setFormError(null)
+    setNotice(null)
+
+    // Chưa có sitekey tức captcha tắt: đi thẳng như cũ.
+    const siteKey = getCaptchaKey()
+    if (siteKey !== undefined && captchaToken === null) {
+      setShowCaptcha(true)
+      return
+    }
+
+    let token: string | undefined
+    if (captchaToken !== null) {
+      token = captchaToken
+    }
+    submitWithCaptcha(token)
   }
 
   function handleGoogleSignIn() {
@@ -465,6 +514,14 @@ export default function Login() {
               <p className="rounded-2xl bg-sky-50 px-4 py-2.5 text-sm font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
                 {notice}
               </p>
+            )}
+
+            {showCaptcha && captchaKey !== undefined && (
+              <CaptchaGate
+                siteKey={captchaKey}
+                onVerify={handleCaptchaVerify}
+                onError={handleCaptchaError}
+              />
             )}
 
             <button

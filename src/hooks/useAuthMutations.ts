@@ -53,8 +53,8 @@ export function useSignOut() {
 
 export function usePasswordReset() {
   return useMutation({
-    mutationFn: function (email: string) {
-      return sendPasswordReset(email)
+    mutationFn: function (input: { email: string; captchaToken?: string }) {
+      return sendPasswordReset(input.email, input.captchaToken)
     },
   })
 }
