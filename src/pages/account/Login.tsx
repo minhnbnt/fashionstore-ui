@@ -524,16 +524,18 @@ export default function Login() {
               />
             )}
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="btn-primary w-full cursor-pointer rounded-full py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {busy && <span>Đang xử lý…</span>}
-              {busy === false && mode === 'login' && <span>Đăng nhập</span>}
-              {busy === false && mode === 'signup' && <span>Tạo tài khoản</span>}
-              {busy === false && mode === 'forgot' && <span>Gửi liên kết khôi phục</span>}
-            </button>
+            {showCaptcha === false && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary w-full cursor-pointer rounded-full py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy && <span>Đang xử lý…</span>}
+                {busy === false && mode === 'login' && <span>Đăng nhập</span>}
+                {busy === false && mode === 'signup' && <span>Tạo tài khoản</span>}
+                {busy === false && mode === 'forgot' && <span>Gửi liên kết khôi phục</span>}
+              </button>
+            )}
           </form>
 
           {mode === 'login' && (

@@ -110,6 +110,18 @@ describe('Login flow captcha', () => {
     expect(signUpMutateMock).not.toHaveBeenCalled()
   })
 
+  it('bat captcha: nut submit bien mat khi widget dang hien', async () => {
+    getCaptchaKeyMock.mockReturnValue('site-key')
+    const user = userEvent.setup()
+    renderLogin()
+
+    await fillLoginForm(user)
+
+    expect(await screen.findByRole('button', { name: 'Xác minh captcha' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Đăng nhập' })).toBeNull()
+    expect(signInMutateMock).not.toHaveBeenCalled()
+  })
+
   it('hoan thanh captcha thi tu submit luon kem token', async () => {
     getCaptchaKeyMock.mockReturnValue('site-key')
     const user = userEvent.setup()
