@@ -382,7 +382,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-8 md:grid-cols-5">
         <div>
           <p className="text-2xl font-extrabold text-white">
-            Nét<span className="text-sky-400">.</span>
+            nét<span className="text-sky-400">.</span>
           </p>
           <p className="mt-2 text-sm text-zinc-400">Thời trang hiện đại &amp; đa phong cách.</p>
           {aboutLinks.length > 0 && (

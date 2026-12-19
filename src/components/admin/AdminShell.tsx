@@ -287,11 +287,11 @@ export default function AdminShell(props: {
 
   const brandSlot = (
     <Link
-      to="/admin"
+      to="/"
       className={cn('flex cursor-pointer items-center gap-2.5 rounded-full', FOCUS_RING_CLASS)}
     >
       <span className="flex items-center gap-1 text-2xl font-extrabold tracking-tighter text-[#17203a] dark:text-[#e2e8f0]">
-        <span>Nét</span>
+        <span>nét</span>
         <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#312e81] via-[#1d4ed8] to-[#38bdf8]" />
       </span>
       <span className="rounded-full bg-gradient-to-r from-[#312e81] via-[#1d4ed8] to-[#38bdf8] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-white uppercase shadow-xs">
