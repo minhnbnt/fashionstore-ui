@@ -480,7 +480,7 @@ export function SellerLayout({
             FOCUS_RING_CLASS,
           )}
         >
-          <span>DHMQ</span>
+          <span>Nét</span>
           <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#312e81] via-[#1d4ed8] to-[#38bdf8]" />
         </Link>
         <span className="hidden rounded-full bg-indigo-100/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-indigo-800 uppercase sm:inline dark:bg-sky-500/15 dark:text-sky-300">

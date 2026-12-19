@@ -171,7 +171,7 @@ export default function Header() {
     setMobileNavOpen(false)
     signOut.mutate(undefined, {
       onSuccess: function () {
-        notify.success('Đã đăng xuất', 'Hẹn gặp lại bạn tại DHMQ.')
+        notify.success('Đã đăng xuất', 'Hẹn gặp lại bạn tại Nét.')
         void navigate('/', { replace: true })
       },
       onError: function (err) {
@@ -294,7 +294,7 @@ export default function Header() {
               FOCUS_RING_CLASS,
             )}
           >
-            <span>DHMQ</span>
+            <span>Nét</span>
             <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-indigo-900 to-sky-400" />
           </Link>
 

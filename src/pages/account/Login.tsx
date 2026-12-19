@@ -43,7 +43,7 @@ const TRUST_HIGHLIGHTS = [
   {
     icon: ShieldCheck,
     label: 'Gian hàng xác thực',
-    detail: 'Kiểm duyệt rõ ràng trên nền tảng DHMQ',
+    detail: 'Kiểm duyệt rõ ràng trên nền tảng Nét',
   },
   {
     icon: LockSimple,
@@ -294,13 +294,13 @@ export default function Login() {
           <div className="hero-blob top-[-80px] right-[-80px] h-64 w-64 bg-white/20" />
           <div className="hero-blob bottom-[-100px] left-[-60px] h-72 w-72 bg-indigo-950/40" />
           <p className="relative flex items-center gap-1 text-2xl font-extrabold tracking-tighter">
-            <span>DHMQ</span>
+            <span>Nét</span>
             <span className="h-2.5 w-2.5 rounded-full bg-white" />
           </p>
           <h2 className="relative mt-6 text-3xl leading-tight font-extrabold tracking-tighter">
             Một tài khoản,
             <br />
-            cả tủ đồ DHMQ
+            cả tủ đồ Nét
           </h2>
           <ul className="relative mt-6 space-y-3">
             {PERKS.map(function (perk) {
@@ -318,7 +318,7 @@ export default function Login() {
           <div className="relative mt-auto pt-8">
             <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
               <p className="text-[11px] font-extrabold tracking-[0.16em] text-white/80 uppercase">
-                Cam kết nền tảng DHMQ
+                Cam kết nền tảng Nét
               </p>
               <div className="mt-3 space-y-2.5">
                 {TRUST_HIGHLIGHTS.map(function (item) {
@@ -377,7 +377,7 @@ export default function Login() {
 
           <h1 className="mt-5 text-2xl font-extrabold tracking-tighter">
             {mode === 'login' && <span>Chào mừng quay trở lại</span>}
-            {mode === 'signup' && <span>Tạo tài khoản DHMQ</span>}
+            {mode === 'signup' && <span>Tạo tài khoản Nét</span>}
             {mode === 'forgot' && <span>Quên mật khẩu</span>}
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
@@ -430,7 +430,7 @@ export default function Login() {
                 onChange={function (e) {
                   setEmail(e.target.value)
                 }}
-                placeholder="ban@dhmq.vn"
+                placeholder="ban@net.vn"
                 autoComplete="email"
                 className={cn(INPUT_CLASS, 'mt-1 font-normal')}
               />

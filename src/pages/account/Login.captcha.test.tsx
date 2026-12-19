@@ -77,7 +77,7 @@ function renderLogin() {
 }
 
 async function fillLoginForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Email', { selector: 'input' }), 'ban@dhmq.vn')
+  await user.type(screen.getByLabelText('Email', { selector: 'input' }), 'ban@net.vn')
   await user.type(screen.getByLabelText('Mật khẩu', { selector: 'input' }), 'password123')
   await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))
 }
@@ -92,7 +92,7 @@ describe('Login flow captcha', () => {
 
     expect(signInMutateMock).toHaveBeenCalledTimes(1)
     expect(signInMutateMock.mock.calls[0][0]).toEqual({
-      email: 'ban@dhmq.vn',
+      email: 'ban@net.vn',
       password: 'password123',
     })
     expect(screen.queryByRole('button', { name: 'Xác minh captcha' })).toBeNull()
@@ -132,7 +132,7 @@ describe('Login flow captcha', () => {
 
     expect(signInMutateMock).toHaveBeenCalledTimes(1)
     const creds = signInMutateMock.mock.calls[0][0] as Record<string, unknown>
-    expect(creds.email).toBe('ban@dhmq.vn')
+    expect(creds.email).toBe('ban@net.vn')
     expect(creds.captchaToken).toBe('fake-captcha-token')
   })
 
@@ -165,7 +165,7 @@ describe('Login flow captcha', () => {
     renderLogin()
 
     await user.click(screen.getByRole('button', { name: 'Quên mật khẩu?' }))
-    await user.type(screen.getByLabelText('Email', { selector: 'input' }), 'ban@dhmq.vn')
+    await user.type(screen.getByLabelText('Email', { selector: 'input' }), 'ban@net.vn')
     await user.click(screen.getByRole('button', { name: 'Gửi liên kết khôi phục' }))
 
     expect(await screen.findByRole('button', { name: 'Xác minh captcha' })).toBeTruthy()
@@ -174,7 +174,7 @@ describe('Login flow captcha', () => {
     await user.click(screen.getByRole('button', { name: 'Xác minh captcha' }))
     expect(resetMutateMock).toHaveBeenCalledTimes(1)
     const payload = resetMutateMock.mock.calls[0][0] as Record<string, unknown>
-    expect(payload.email).toBe('ban@dhmq.vn')
+    expect(payload.email).toBe('ban@net.vn')
     expect(payload.captchaToken).toBe('fake-captcha-token')
   })
 })

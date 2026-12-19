@@ -24,7 +24,7 @@ interface Props {
   children: React.ReactNode
 }
 
-/** Khung hộp thoại form nội dung (banner/popup/FAQ) dùng chung Modal chuẩn DHMQ. */
+/** Khung hộp thoại form nội dung (banner/popup/FAQ) dùng chung Modal chuẩn Nét. */
 export default function ContentDialog({
   title,
   submitLabel,

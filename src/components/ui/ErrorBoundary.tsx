@@ -64,7 +64,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Đã có lỗi hiển thị xảy ra
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-            Trang gặp sự cố ngoài ý muốn. Bạn có thể tải lại trang hoặc quay về trang chủ DHMQ.
+            Trang gặp sự cố ngoài ý muốn. Bạn có thể tải lại trang hoặc quay về trang chủ Nét.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button

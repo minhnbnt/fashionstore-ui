@@ -37,7 +37,7 @@ vi.mock('@generated/endpoints/payments-vietqr/payments-vietqr', () => ({
 function sampleSession(overrides: Partial<VietQrSessionResponse> = {}): VietQrSessionResponse {
   return {
     transactionId: 'tx-1',
-    txnRef: 'DHMQ9988776655',
+    txnRef: 'NET9988776655',
     status: 'PENDING',
     amount: 748000,
     receivedAmount: 0,
@@ -45,9 +45,9 @@ function sampleSession(overrides: Partial<VietQrSessionResponse> = {}): VietQrSe
     bankCode: 'MB',
     bankName: 'Ngân hàng TMCP Quân Đội (MB Bank)',
     accountNumber: '0123456789',
-    accountName: 'CONG TY TNHH THOI TRANG DHMQ',
+    accountName: 'CONG TY TNHH THOI TRANG NET',
     qrImageUrl:
-      'https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=748000&addInfo=DHMQ9988776655',
+      'https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=748000&addInfo=NET9988776655',
     expiresAt: '2026-11-26T12:15:00Z',
     sandboxMode: false,
     orders: [
@@ -65,7 +65,7 @@ function sampleSession(overrides: Partial<VietQrSessionResponse> = {}): VietQrSe
   }
 }
 
-function renderVietQrPayment(txnRef = 'DHMQ9988776655') {
+function renderVietQrPayment(txnRef = 'NET9988776655') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -112,9 +112,9 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
     const qrImg = screen.getByRole('img', { name: 'Mã VietQR thanh toán' }) as HTMLImageElement
     expect(qrImg.src).toContain('img.vietqr.io')
     expect(screen.getByText('Ngân hàng TMCP Quân Đội (MB Bank)')).toBeTruthy()
-    expect(screen.getByText('CONG TY TNHH THOI TRANG DHMQ')).toBeTruthy()
+    expect(screen.getByText('CONG TY TNHH THOI TRANG NET')).toBeTruthy()
     expect(screen.getByText('0123456789')).toBeTruthy()
-    expect(screen.getAllByText('DHMQ9988776655').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('NET9988776655').length).toBeGreaterThan(0)
     expect(screen.getAllByText('748.000 ₫').length).toBeGreaterThan(0)
     expect(screen.getByText('ORD-QR-01')).toBeTruthy()
     expect(screen.getByText('Shop Alpha')).toBeTruthy()

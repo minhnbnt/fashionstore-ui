@@ -17,7 +17,7 @@ const PLACEHOLDER_SVG = [
   '<path d="M276 286a24 24 0 1 1 40 18c-9 8-16 14-16 26v12"/>',
   '<path d="M300 342l128 84c14 9 8 30-9 30H181c-17 0-23-21-9-30l128-84z"/>',
   '</g>',
-  '<text x="300" y="516" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="24" font-weight="700" letter-spacing="6">DHMQ</text>',
+  '<text x="300" y="516" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="24" font-weight="700" letter-spacing="6">Nét</text>',
   '</svg>',
 ].join('')
 

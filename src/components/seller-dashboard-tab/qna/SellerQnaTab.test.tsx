@@ -197,7 +197,7 @@ const mockDetailQuestion = {
     {
       id: 'ans-2',
       questionId: 'q-2',
-      authorDisplayName: 'DHMQ Shop',
+      authorDisplayName: 'Nét Shop',
       authorRole: 'SHOP',
       verifiedBuyer: false,
       content: 'Dạ quần có pha spandex co giãn nhẹ thoải mái vận động ạ!',

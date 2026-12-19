@@ -53,7 +53,7 @@ vi.mock('@/hooks/useSession', () => ({
     data: {
       user: {
         id: 'admin-1',
-        email: 'admin@dhmq.vn',
+        email: 'admin@net.vn',
         app_metadata: { role: 'admin' },
       },
     },
@@ -117,7 +117,7 @@ const MOCK_GATEWAYS = [
     bankCode: 'VCB',
     bankName: 'Vietcombank',
     accountNumber: '0123456789',
-    accountName: 'CONG TY TNHH DHMQ',
+    accountName: 'CONG TY TNHH NET',
     webhookSecretSet: true,
     sandboxMode: true,
     updatedAt: '2026-11-26T08:30:00Z',
@@ -145,9 +145,9 @@ const MOCK_TRANSACTIONS = [
   {
     id: 'tx-1',
     buyerId: 'buyer-1',
-    buyerEmail: 'khach1@dhmq.vn',
+    buyerEmail: 'khach1@net.vn',
     provider: 'VIETQR',
-    txnRef: 'DHMQ261126ABCD',
+    txnRef: 'NET261126ABCD',
     amount: 450000,
     receivedAmount: 450000,
     status: 'SUCCESS',
@@ -171,9 +171,9 @@ const MOCK_TRANSACTIONS = [
   {
     id: 'tx-2',
     buyerId: 'buyer-2',
-    buyerEmail: 'khach2@dhmq.vn',
+    buyerEmail: 'khach2@net.vn',
     provider: 'VIETQR',
-    txnRef: 'DHMQ261126RFND',
+    txnRef: 'NET261126RFND',
     amount: 600000,
     receivedAmount: 600000,
     status: 'SUCCESS',
@@ -198,9 +198,9 @@ const MOCK_TRANSACTIONS = [
   {
     id: 'tx-3',
     buyerId: 'buyer-3',
-    buyerEmail: 'khach3@dhmq.vn',
+    buyerEmail: 'khach3@net.vn',
     provider: 'VIETQR',
-    txnRef: 'DHMQ261126PEND',
+    txnRef: 'NET261126PEND',
     amount: 500000,
     receivedAmount: 0,
     status: 'PENDING',
@@ -281,7 +281,7 @@ describe('AdminPayments', () => {
       data: {
         bankCode: 'MB',
         accountNumber: '9999888877',
-        accountName: 'CONG TY CP DHMQ',
+        accountName: 'CONG TY CP NET',
       },
     })
     confirmTransferMutateAsync.mockResolvedValue({
@@ -415,7 +415,7 @@ describe('AdminPayments', () => {
     const webhookSecretInput = screen.getByLabelText('Webhook Secret') as HTMLInputElement
 
     expect(accountNumberInput.value).toBe('0123456789')
-    expect(accountNameInput.value).toBe('CONG TY TNHH DHMQ')
+    expect(accountNameInput.value).toBe('CONG TY TNHH NET')
     expect(webhookSecretInput.placeholder).toBe('Đã thiết lập — để trống nếu giữ nguyên')
     expect(screen.queryByRole('switch', { name: 'Chế độ Demo Sandbox' })).toBeNull()
 
@@ -433,7 +433,7 @@ describe('AdminPayments', () => {
     })
 
     await waitFor(function () {
-      expect(accountNameInput.value).toBe('CONG TY CP DHMQ')
+      expect(accountNameInput.value).toBe('CONG TY CP NET')
     })
     expect(screen.getByText('Đã xác thực Napas 24/7')).toBeTruthy()
 
@@ -451,7 +451,7 @@ describe('AdminPayments', () => {
         enabled: true,
         bankBin: '970422',
         accountNumber: '9999888877',
-        accountName: 'CONG TY CP DHMQ',
+        accountName: 'CONG TY CP NET',
         webhookSecret: 'secret-2026',
       },
     })
@@ -462,9 +462,9 @@ describe('AdminPayments', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
 
-    expect(screen.getAllByText('DHMQ261126ABCD').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('DHMQ261126RFND').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('DHMQ261126PEND').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('NET261126ABCD').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('NET261126RFND').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('NET261126PEND').length).toBeGreaterThan(0)
     expect(
       screen.getAllByText('Đơn hàng #DH-102 bị hủy sau khi đã thanh toán').length,
     ).toBeGreaterThan(0)
@@ -569,9 +569,9 @@ describe('AdminPayments', () => {
             {
               id: 'tx-underpaid',
               buyerId: 'buyer-4',
-              buyerEmail: 'thieu@dhmq.vn',
+              buyerEmail: 'thieu@net.vn',
               provider: 'VIETQR',
-              txnRef: 'DHMQ261126THIEU',
+              txnRef: 'NET261126THIEU',
               amount: 500000,
               receivedAmount: 200000,
               status: 'UNDERPAID',

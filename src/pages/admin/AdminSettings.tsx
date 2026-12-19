@@ -491,7 +491,7 @@ export default function AdminSettings() {
   return (
     <AdminShell
       title="Cấu hình hệ thống"
-      description="Quản lý thông tin sàn DHMQ, chính sách vận chuyển, thời hạn đơn hàng và giới hạn thanh toán COD."
+      description="Quản lý thông tin sàn Nét, chính sách vận chuyển, thời hạn đơn hàng và giới hạn thanh toán COD."
       actions={
         <>
           <button
@@ -579,7 +579,7 @@ export default function AdminSettings() {
                     onChange={function (event) {
                       updateField('siteName', event.target.value)
                     }}
-                    placeholder="DHMQ"
+                    placeholder="Nét"
                     className={fieldInputClass(fieldErrors.siteName !== undefined)}
                   />
                   {fieldErrors.siteName !== undefined && (
@@ -621,7 +621,7 @@ export default function AdminSettings() {
                     onChange={function (event) {
                       updateField('supportEmail', event.target.value)
                     }}
-                    placeholder="support@dhmq.vn"
+                    placeholder="support@net.vn"
                     className={fieldInputClass(fieldErrors.supportEmail !== undefined)}
                   />
                   {fieldErrors.supportEmail !== undefined && (

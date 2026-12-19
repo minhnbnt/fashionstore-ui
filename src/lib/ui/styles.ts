@@ -3,7 +3,7 @@ import { twMerge } from 'tailwind-merge'
 
 import type { ClassValue } from 'clsx'
 
-// UI kit của DHMQ: tập hợp class Tailwind dùng lại nhiều nơi, gom về một chỗ
+// UI kit của Nét: tập hợp class Tailwind dùng lại nhiều nơi, gom về một chỗ
 // để mọi màn hình cùng một ngôn ngữ. Mỗi hàm trả về chuỗi class base; call-site
 // dùng cn() để ghi đè (vd. cn(iconChipClass(), 'h-9 w-9')) — twMerge loại class
 // trùng nhóm nên phần ghi đè luôn thắng.
