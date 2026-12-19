@@ -294,7 +294,7 @@ export default function Login() {
           <div className="hero-blob top-[-80px] right-[-80px] h-64 w-64 bg-white/20" />
           <div className="hero-blob bottom-[-100px] left-[-60px] h-72 w-72 bg-indigo-950/40" />
           <p className="relative flex items-center gap-1 text-2xl font-extrabold tracking-tighter">
-            <span>Nét</span>
+            <span>nét</span>
             <span className="h-2.5 w-2.5 rounded-full bg-white" />
           </p>
           <h2 className="relative mt-6 text-3xl leading-tight font-extrabold tracking-tighter">

@@ -294,7 +294,7 @@ export default function Header() {
               FOCUS_RING_CLASS,
             )}
           >
-            <span>Nét</span>
+            <span>nét</span>
             <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-indigo-900 to-sky-400" />
           </Link>
 
