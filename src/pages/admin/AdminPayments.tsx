@@ -476,8 +476,11 @@ export default function AdminPayments() {
   }
 
   function openConfirmTransferModal(tx: PaymentTransactionResponse) {
+    const totalAmount = tx.amount ?? 0
+    const received = tx.receivedAmount ?? 0
+    const remaining = Math.max(0, totalAmount - received)
     setConfirmTransferTarget(tx)
-    setConfirmTransferAmount(formatNumberWithDots(tx.amount ?? 0))
+    setConfirmTransferAmount(formatNumberWithDots(remaining))
     setConfirmTransferError(null)
   }
 
@@ -1217,7 +1220,7 @@ export default function AdminPayments() {
                               </td>
                               <td className="py-3.5 text-right align-top whitespace-nowrap">
                                 <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                  {tx.status === 'PENDING' && (
+                                  {(tx.status === 'PENDING' || tx.status === 'UNDERPAID') && (
                                     <button
                                       type="button"
                                       onClick={function () {
@@ -1485,6 +1488,18 @@ export default function AdminPayments() {
               <p className="mt-1 font-extrabold text-sky-800 tabular-nums dark:text-sky-300">
                 Số tiền cần thanh toán: {formatVnd(confirmTransferTarget.amount ?? 0)}
               </p>
+              {(confirmTransferTarget.receivedAmount ?? 0) > 0 && (
+                <p className="mt-1 text-sky-800 tabular-nums dark:text-sky-300">
+                  Đã nhận: {formatVnd(confirmTransferTarget.receivedAmount ?? 0)} · Còn thiếu:{' '}
+                  {formatVnd(
+                    Math.max(
+                      0,
+                      (confirmTransferTarget.amount ?? 0) -
+                        (confirmTransferTarget.receivedAmount ?? 0),
+                    ),
+                  )}
+                </p>
+              )}
               {confirmTransferTarget.buyerEmail !== undefined &&
                 confirmTransferTarget.buyerEmail !== '' && (
                   <p className="mt-1 text-sky-800/90 dark:text-sky-300/90">

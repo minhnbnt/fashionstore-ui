@@ -559,4 +559,68 @@ describe('AdminPayments', () => {
       expect(rejectWithdrawalMutateAsync).toHaveBeenCalledWith({ id: 'wd-1' })
     })
   })
+
+  it('cho phép Admin xác nhận phần tiền còn thiếu cho giao dịch UNDERPAID với số tiền gợi ý bằng phần còn lại', async function () {
+    vi.mocked(useListPaymentTransactions).mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          items: [
+            {
+              id: 'tx-underpaid',
+              buyerId: 'buyer-4',
+              buyerEmail: 'thieu@dhmq.vn',
+              provider: 'VIETQR',
+              txnRef: 'DHMQ261126THIEU',
+              amount: 500000,
+              receivedAmount: 200000,
+              status: 'UNDERPAID',
+              bankCode: 'MB',
+              accountNumber: '0977930202',
+              refundStatus: 'PENDING',
+              refundAmount: 200000,
+              refundReason: 'Khách chuyển thiếu tiền (200000/500000₫)',
+              orders: [
+                {
+                  orderId: 'ord-4',
+                  orderCode: 'DH-104',
+                  shopName: 'Atelier Saigon',
+                  total: 500000,
+                  orderStatus: 'AWAITING_PAYMENT',
+                  paymentStatus: 'UNPAID',
+                },
+              ],
+              createdAt: '2026-11-26T09:40:00Z',
+            },
+          ],
+          total: 1,
+          page: 0,
+          size: 15,
+        },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useListPaymentTransactions>)
+
+    renderPage()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
+
+    const confirmBtn = screen.getByRole('button', { name: 'Xác nhận nhận tiền' })
+    fireEvent.click(confirmBtn)
+
+    const amountInput = screen.getByLabelText('Số tiền thực nhận (VNĐ)') as HTMLInputElement
+    expect(amountInput.value).toBe('300.000')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận tiền' }))
+
+    await waitFor(function () {
+      expect(confirmTransferMutateAsync).toHaveBeenCalledWith({
+        id: 'tx-underpaid',
+        data: { amount: 300000 },
+      })
+    })
+  })
 })
