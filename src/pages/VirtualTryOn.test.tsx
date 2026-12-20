@@ -124,6 +124,15 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(productImg.getAttribute('src')).toBe('https://assets.test/garment-p1.png')
   })
 
+  it('hiển thị lưu ý mô hình chỉ ghép ảnh 2D và không đo được số đo để tư vấn size', function () {
+    renderTryOnPage()
+
+    const noteEl = screen.getByRole('note')
+    expect(noteEl.textContent).toContain(
+      'Mô hình chỉ ghép ảnh 2D để hỗ trợ hình dung kiểu dáng chứ không đo đạc được kích thước/số đo vóc dáng thực tế của người mua để tư vấn size vừa vặn.',
+    )
+  })
+
   it('sản phẩm chưa bật tryOnEnabled thì hiển thị thông báo và nút quay lại trang sản phẩm', function () {
     useDetail1Mock.mockReturnValue({
       isPending: false,
