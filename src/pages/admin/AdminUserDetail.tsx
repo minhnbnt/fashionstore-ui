@@ -95,6 +95,8 @@ export default function AdminUserDetail() {
       <button
         type="button"
         onClick={function () {
+          // Không hiện lại lỗi của lần khóa trước khi mở lại hộp lý do.
+          lock.reset()
           setLockOpen(true)
         }}
         className={cn(
@@ -111,6 +113,7 @@ export default function AdminUserDetail() {
       <button
         type="button"
         onClick={function () {
+          unlock.reset()
           setUnlockOpen(true)
         }}
         className={cn(primaryButtonClass(), 'rounded-full px-5 py-2.5 text-sm font-bold')}

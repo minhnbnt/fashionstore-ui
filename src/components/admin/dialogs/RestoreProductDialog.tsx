@@ -60,7 +60,7 @@ export default function RestoreProductDialog({ product, onClose, onDone }: Props
         )}
         <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
           Sản phẩm chuyển về trạng thái <strong>Đang ẩn</strong>, xóa lý do vi phạm. Shop tự kiểm
-          tra và đăng bán lại.
+          tra và đăng bán lại mà không cần qua duyệt lần nữa.
         </p>
 
         {restore.isError && (

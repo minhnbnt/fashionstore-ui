@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import {
   getListAdminWithdrawalsQueryKey,
@@ -35,6 +36,7 @@ import AdminShell from '@/components/admin/AdminShell'
 import Modal from '@/components/Modal'
 import Pagination from '@/components/search/Pagination'
 import BankSearchSelector from '@/components/seller/BankSearchSelector'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton'
 import StatePanel from '@/components/ui/StatePanel'
@@ -78,6 +80,51 @@ import type { UpdatePaymentGatewayRequest } from '@generated/model/updatePayment
 const PAGE_SIZE = 15
 
 type MainTabKey = 'GATEWAYS' | 'TRANSACTIONS' | 'WITHDRAWALS'
+
+const SEARCH_DEBOUNCE_MS = 400
+
+/** Tab nằm trên URL (?tab=transactions) để tải lại trang hoặc gửi link vẫn mở đúng tab. */
+function tabFromParam(value: string | null): MainTabKey {
+  if (value === 'transactions') {
+    return 'TRANSACTIONS'
+  }
+  if (value === 'withdrawals') {
+    return 'WITHDRAWALS'
+  }
+  return 'GATEWAYS'
+}
+
+function hasText(value: string | null | undefined): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+interface WithdrawalAction {
+  kind: 'approve' | 'reject'
+  withdrawal: AdminWithdrawalResponse
+}
+
+function withdrawalConfirmDescription(action: WithdrawalAction): string {
+  const wd = action.withdrawal
+  const target =
+    formatVnd(wd.amount ?? 0) +
+    ' cho shop "' +
+    (wd.shopName ?? '—') +
+    '" về tài khoản ' +
+    (wd.bankAccount ?? '—') +
+    ' (' +
+    (wd.bankName ?? '—') +
+    ' · ' +
+    (wd.bankHolder ?? '—') +
+    ')'
+  if (action.kind === 'approve') {
+    return (
+      'Chỉ duyệt sau khi đã chuyển khoản thật ' +
+      target +
+      '. Lệnh chuyển sang Đã chuyển khoản và không hoàn tác được.'
+    )
+  }
+  return 'Từ chối lệnh rút ' + target + '? Số tiền được trả lại vào số dư khả dụng của shop.'
+}
 
 const MAIN_TABS: { key: MainTabKey; label: string }[] = [
   { key: 'GATEWAYS', label: 'Cổng thanh toán' },
@@ -237,7 +284,40 @@ function GatewaysSkeleton() {
 
 export default function AdminPayments() {
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState<MainTabKey>('GATEWAYS')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = tabFromParam(searchParams.get('tab'))
+  const onlyPendingRefund = searchParams.get('refund') === 'pending'
+
+  function updateParam(key: string, value: string | null) {
+    setSearchParams(
+      function (prev) {
+        const next = new URLSearchParams(prev)
+        if (value === null) {
+          next.delete(key)
+        } else {
+          next.set(key, value)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function setActiveTab(tab: MainTabKey) {
+    if (tab === 'GATEWAYS') {
+      updateParam('tab', null)
+      return
+    }
+    updateParam('tab', tab.toLowerCase())
+  }
+
+  function setOnlyPendingRefund(on: boolean) {
+    if (on) {
+      updateParam('refund', 'pending')
+      return
+    }
+    updateParam('refund', null)
+  }
 
   // Tab 1: Gateways
   const gatewaysQuery = useListPaymentGateways()
@@ -267,6 +347,8 @@ export default function AdminPayments() {
     return gw.code === 'VIETQR'
   })
 
+  // Backend chỉ cho admin giả lập nhận tiền khi cổng VietQR ở chế độ sandbox.
+  const vietQrSandbox = vietQrGateway?.sandboxMode === true
   const codEnabled = codEnabledDraft ?? codGateway?.enabled ?? true
   const vietQrForm = vietQrDraft ?? toVietQrDraft(vietQrGateway)
 
@@ -383,9 +465,22 @@ export default function AdminPayments() {
 
   // Tab 2: Transactions & Refunds
   const [txStatusFilter, setTxStatusFilter] = useState<TxStatusFilter>('ALL')
-  const [onlyPendingRefund, setOnlyPendingRefund] = useState(false)
+  const [txSearchInput, setTxSearchInput] = useState('')
   const [txSearchQuery, setTxSearchQuery] = useState('')
   const [txPage, setTxPage] = useState(0)
+
+  // Chỉ gọi API khi admin ngừng gõ, không bắn request theo từng phím.
+  useEffect(
+    function () {
+      const timer = window.setTimeout(function () {
+        setTxSearchQuery(txSearchInput)
+      }, SEARCH_DEBOUNCE_MS)
+      return function () {
+        window.clearTimeout(timer)
+      }
+    },
+    [txSearchInput],
+  )
   const [refundTarget, setRefundTarget] = useState<PaymentTransactionResponse | null>(null)
   const [refundNote, setRefundNote] = useState('')
   const [refundNoteError, setRefundNoteError] = useState<string | null>(null)
@@ -432,6 +527,9 @@ export default function AdminPayments() {
   }
 
   function closeRefundModal() {
+    if (markRefundedMutation.isPending) {
+      return
+    }
     setRefundTarget(null)
     setRefundNote('')
     setRefundNoteError(null)
@@ -485,6 +583,9 @@ export default function AdminPayments() {
   }
 
   function closeConfirmTransferModal() {
+    if (confirmTransferMutation.isPending) {
+      return
+    }
     setConfirmTransferTarget(null)
     setConfirmTransferAmount('')
     setConfirmTransferError(null)
@@ -549,6 +650,9 @@ export default function AdminPayments() {
   const withdrawalsQuery = useListAdminWithdrawals(withdrawalParams)
   const approveWithdrawalMutation = useApproveWithdrawal()
   const rejectWithdrawalMutation = useRejectWithdrawal()
+  const [withdrawalAction, setWithdrawalAction] = useState<WithdrawalAction | null>(null)
+  const withdrawalActionPending =
+    approveWithdrawalMutation.isPending || rejectWithdrawalMutation.isPending
 
   let withdrawals: AdminWithdrawalResponse[] = []
   let withdrawalTotal = 0
@@ -580,6 +684,7 @@ export default function AdminPayments() {
         { id: `admin-approve-withdrawal-${withdrawalId}` },
       )
       .then(function () {
+        setWithdrawalAction(null)
         void queryClient.invalidateQueries({ queryKey: getListAdminWithdrawalsQueryKey() })
       })
       .catch(function () {
@@ -604,6 +709,7 @@ export default function AdminPayments() {
         { id: `admin-reject-withdrawal-${withdrawalId}` },
       )
       .then(function () {
+        setWithdrawalAction(null)
         void queryClient.invalidateQueries({ queryKey: getListAdminWithdrawalsQueryKey() })
       })
       .catch(function () {
@@ -784,8 +890,24 @@ export default function AdminPayments() {
                           </p>
                         </div>
                       </div>
-                      <span className={badgeClass(vietQrStatus.tone)}>{vietQrStatus.label}</span>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <span className={badgeClass(vietQrStatus.tone)}>{vietQrStatus.label}</span>
+                        {vietQrSandbox && (
+                          <span
+                            className={badgeClass('warning')}
+                            title="Admin có thể giả lập nhận tiền mà không cần giao dịch ngân hàng thật"
+                          >
+                            Chế độ sandbox
+                          </span>
+                        )}
+                      </div>
                     </div>
+                    {vietQrSandbox && (
+                      <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+                        Cổng VietQR đang chạy sandbox: admin có thể đánh dấu đơn đã thanh toán mà
+                        không có tiền về tài khoản. Tắt sandbox trước khi nhận tiền thật.
+                      </p>
+                    )}
 
                     <div className="flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/5">
                       <div>
@@ -1057,9 +1179,9 @@ export default function AdminPayments() {
                   <input
                     type="search"
                     aria-label="Tìm kiếm giao dịch"
-                    value={txSearchQuery}
+                    value={txSearchInput}
                     onChange={function (event) {
-                      setTxSearchQuery(event.target.value)
+                      setTxSearchInput(event.target.value)
                       setTxPage(0)
                     }}
                     placeholder="Tìm mã GD (txnRef) hoặc mã đơn..."
@@ -1203,12 +1325,12 @@ export default function AdminPayments() {
                                       Hoàn: {formatVnd(tx.refundAmount ?? 0)}
                                     </p>
                                   )}
-                                  {tx.refundReason !== undefined && tx.refundReason !== '' && (
+                                  {hasText(tx.refundReason) && (
                                     <p className="text-xs text-zinc-600 dark:text-zinc-300">
                                       {tx.refundReason}
                                     </p>
                                   )}
-                                  {tx.refundNote !== undefined && tx.refundNote !== '' && (
+                                  {hasText(tx.refundNote) && (
                                     <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                                       Ghi chú: {tx.refundNote}
                                     </p>
@@ -1220,21 +1342,22 @@ export default function AdminPayments() {
                               </td>
                               <td className="py-3.5 text-right align-top whitespace-nowrap">
                                 <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                  {(tx.status === 'PENDING' || tx.status === 'UNDERPAID') && (
-                                    <button
-                                      type="button"
-                                      onClick={function () {
-                                        openConfirmTransferModal(tx)
-                                      }}
-                                      className={cn(
-                                        successButtonClass(),
-                                        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold',
-                                      )}
-                                    >
-                                      <CheckCircle size={15} weight="bold" />
-                                      <span>Xác nhận nhận tiền</span>
-                                    </button>
-                                  )}
+                                  {vietQrSandbox &&
+                                    (tx.status === 'PENDING' || tx.status === 'UNDERPAID') && (
+                                      <button
+                                        type="button"
+                                        onClick={function () {
+                                          openConfirmTransferModal(tx)
+                                        }}
+                                        className={cn(
+                                          successButtonClass(),
+                                          'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold',
+                                        )}
+                                      >
+                                        <CheckCircle size={15} weight="bold" />
+                                        <span>Giả lập nhận tiền</span>
+                                      </button>
+                                    )}
                                   {tx.refundStatus === 'PENDING' && (
                                     <button
                                       type="button"
@@ -1418,12 +1541,9 @@ export default function AdminPayments() {
                                   <div className="inline-flex items-center justify-end gap-2">
                                     <button
                                       type="button"
-                                      disabled={
-                                        approveWithdrawalMutation.isPending ||
-                                        rejectWithdrawalMutation.isPending
-                                      }
+                                      disabled={withdrawalActionPending}
                                       onClick={function () {
-                                        handleApproveWithdrawal(wd.id)
+                                        setWithdrawalAction({ kind: 'approve', withdrawal: wd })
                                       }}
                                       className={cn(successButtonClass(), 'px-3.5 py-1.5 text-xs')}
                                     >
@@ -1432,12 +1552,9 @@ export default function AdminPayments() {
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={
-                                        approveWithdrawalMutation.isPending ||
-                                        rejectWithdrawalMutation.isPending
-                                      }
+                                      disabled={withdrawalActionPending}
                                       onClick={function () {
-                                        handleRejectWithdrawal(wd.id)
+                                        setWithdrawalAction({ kind: 'reject', withdrawal: wd })
                                       }}
                                       className={cn(dangerButtonClass(), 'px-3.5 py-1.5 text-xs')}
                                     >
@@ -1473,14 +1590,51 @@ export default function AdminPayments() {
         )}
       </div>
 
-      {/* Modal xác nhận nhận tiền chuyển khoản VietQR */}
+      {/* Xác nhận duyệt / từ chối lệnh rút tiền: tiền thật, không cho bấm 1 phát là xong */}
+      {withdrawalAction !== null && withdrawalAction.kind === 'approve' && (
+        <ConfirmDialog
+          open
+          title="Duyệt lệnh rút tiền"
+          description={withdrawalConfirmDescription(withdrawalAction)}
+          confirmLabel="Đã chuyển khoản, duyệt lệnh"
+          isPending={withdrawalActionPending}
+          onCancel={function () {
+            setWithdrawalAction(null)
+          }}
+          onConfirm={function () {
+            handleApproveWithdrawal(withdrawalAction.withdrawal.id)
+          }}
+        />
+      )}
+      {withdrawalAction !== null && withdrawalAction.kind === 'reject' && (
+        <ConfirmDialog
+          open
+          variant="danger"
+          title="Từ chối lệnh rút tiền"
+          description={withdrawalConfirmDescription(withdrawalAction)}
+          confirmLabel="Từ chối lệnh rút"
+          isPending={withdrawalActionPending}
+          onCancel={function () {
+            setWithdrawalAction(null)
+          }}
+          onConfirm={function () {
+            handleRejectWithdrawal(withdrawalAction.withdrawal.id)
+          }}
+        />
+      )}
+
+      {/* Modal giả lập nhận tiền chuyển khoản VietQR (chỉ chạy được ở chế độ sandbox) */}
       {confirmTransferTarget !== null && (
         <Modal
-          title="Xác nhận nhận tiền chuyển khoản VietQR"
+          title="Giả lập nhận tiền chuyển khoản (sandbox)"
           onClose={closeConfirmTransferModal}
-          closeOnBackdrop
+          closeOnBackdrop={confirmTransferMutation.isPending === false}
         >
           <form onSubmit={handleConfirmTransfer} className="mt-4 space-y-4">
+            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+              Cổng VietQR đang ở chế độ sandbox: thao tác này ghi nhận tiền đã về mà không có giao
+              dịch ngân hàng thật. Chỉ dùng để thử nghiệm, đơn sẽ chuyển sang Đã thanh toán.
+            </p>
             <div className="rounded-2xl border border-sky-200/80 bg-sky-50/70 p-3.5 text-xs dark:border-sky-500/25 dark:bg-sky-500/10">
               <p className="font-bold text-sky-900 dark:text-sky-200">
                 Mã giao dịch: <span className="font-mono">{confirmTransferTarget.txnRef}</span>
@@ -1553,7 +1707,7 @@ export default function AdminPayments() {
                 )}
               >
                 <CheckCircle size={16} weight="bold" />
-                <span>Xác nhận đã nhận tiền</span>
+                <span>Giả lập đã nhận tiền</span>
               </button>
             </div>
           </form>
@@ -1562,7 +1716,11 @@ export default function AdminPayments() {
 
       {/* Modal xác nhận hoàn tiền */}
       {refundTarget !== null && (
-        <Modal title="Xác nhận đã hoàn tiền cho khách" onClose={closeRefundModal} closeOnBackdrop>
+        <Modal
+          title="Xác nhận đã hoàn tiền cho khách"
+          onClose={closeRefundModal}
+          closeOnBackdrop={markRefundedMutation.isPending === false}
+        >
           <form onSubmit={handleConfirmRefund} className="mt-4 space-y-4">
             <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
               <p className="font-bold text-amber-900 dark:text-amber-200">
@@ -1571,7 +1729,7 @@ export default function AdminPayments() {
               <p className="mt-1 font-extrabold text-amber-800 tabular-nums dark:text-amber-300">
                 Số tiền hoàn: {formatVnd(refundTarget.refundAmount ?? refundTarget.amount ?? 0)}
               </p>
-              {refundTarget.refundReason !== undefined && refundTarget.refundReason !== '' && (
+              {hasText(refundTarget.refundReason) && (
                 <p className="mt-1 text-amber-800/90 dark:text-amber-300/90">
                   Lý do: {refundTarget.refundReason}
                 </p>

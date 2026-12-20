@@ -248,13 +248,13 @@ const MOCK_WITHDRAWALS = [
   },
 ]
 
-function renderPage() {
+function renderPage(path = '/admin/payments') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/admin/payments']}>
+      <MemoryRouter initialEntries={[path]}>
         <AdminPayments />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -508,12 +508,12 @@ describe('AdminPayments', () => {
       },
     })
 
-    const confirmTransferBtns = screen.getAllByRole('button', { name: 'Xác nhận nhận tiền' })
+    const confirmTransferBtns = screen.getAllByRole('button', { name: 'Giả lập nhận tiền' })
     expect(confirmTransferBtns.length).toBeGreaterThan(0)
     fireEvent.click(confirmTransferBtns[0])
 
     expect(
-      screen.getByRole('heading', { name: 'Xác nhận nhận tiền chuyển khoản VietQR' }),
+      screen.getByRole('heading', { name: 'Giả lập nhận tiền chuyển khoản (sandbox)' }),
     ).toBeTruthy()
     expect(screen.queryByText(/Chọn nhanh kịch bản đối soát \/ giả lập/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /Giả lập chuyển thiếu 50%/i })).toBeNull()
@@ -524,7 +524,7 @@ describe('AdminPayments', () => {
     fireEvent.change(amountInput, { target: { value: '250000' } })
     expect(amountInput.value).toBe('250.000')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận tiền' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Giả lập đã nhận tiền' }))
 
     await waitFor(function () {
       expect(confirmTransferMutateAsync).toHaveBeenCalledWith({
@@ -547,16 +547,94 @@ describe('AdminPayments', () => {
     expect(approveBtns.length).toBeGreaterThan(0)
     fireEvent.click(approveBtns[0])
 
+    // Một click chỉ mở hộp xác nhận, chưa gọi API.
+    expect(screen.getByRole('heading', { name: 'Duyệt lệnh rút tiền' })).toBeTruthy()
+    expect(screen.getByText(/2\.500\.000.*9988776655.*NGUYEN VAN A/)).toBeTruthy()
+    expect(approveWithdrawalMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã chuyển khoản, duyệt lệnh' }))
+
     await waitFor(function () {
       expect(approveWithdrawalMutateAsync).toHaveBeenCalledWith({ id: 'wd-1' })
+    })
+    await waitFor(function () {
+      expect(screen.queryByRole('heading', { name: 'Duyệt lệnh rút tiền' })).toBeNull()
     })
 
     const rejectBtns = screen.getAllByRole('button', { name: 'Từ chối' })
     expect(rejectBtns.length).toBeGreaterThan(0)
     fireEvent.click(rejectBtns[0])
 
+    expect(screen.getByRole('heading', { name: 'Từ chối lệnh rút tiền' })).toBeTruthy()
+    expect(rejectWithdrawalMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Từ chối lệnh rút' }))
+
     await waitFor(function () {
       expect(rejectWithdrawalMutateAsync).toHaveBeenCalledWith({ id: 'wd-1' })
+    })
+  })
+
+  it('hủy hộp xác nhận thì không duyệt lệnh rút tiền', function () {
+    renderPage('/admin/payments?tab=withdrawals')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Duyệt đã chuyển khoản' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+
+    expect(screen.queryByRole('heading', { name: 'Duyệt lệnh rút tiền' })).toBeNull()
+    expect(approveWithdrawalMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('mở đúng tab theo tham số ?tab trên URL', function () {
+    renderPage('/admin/payments?tab=withdrawals')
+
+    expect(
+      screen.getByRole('tab', { name: 'Yêu cầu rút tiền Shop' }).getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(screen.getAllByText('Atelier Saigon').length).toBeGreaterThan(0)
+  })
+
+  it('hiện nhãn sandbox và nút giả lập khi cổng VietQR đang ở chế độ sandbox', function () {
+    renderPage()
+
+    expect(screen.getByText('Chế độ sandbox')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
+    expect(screen.getAllByRole('button', { name: 'Giả lập nhận tiền' }).length).toBeGreaterThan(0)
+  })
+
+  it('ẩn nút giả lập nhận tiền khi sandbox đã tắt', function () {
+    vi.mocked(useListPaymentGateways).mockReturnValue({
+      data: {
+        status: 200,
+        data: [MOCK_GATEWAYS[0], { ...MOCK_GATEWAYS[1], sandboxMode: false }],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useListPaymentGateways>)
+
+    renderPage('/admin/payments?tab=transactions')
+
+    expect(screen.queryByText('Chế độ sandbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Giả lập nhận tiền' })).toBeNull()
+  })
+
+  it('chỉ gọi API tìm giao dịch sau khi admin ngừng gõ', async function () {
+    renderPage('/admin/payments?tab=transactions')
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm giao dịch'), {
+      target: { value: 'NET261126' },
+    })
+
+    expect(useListPaymentTransactions).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'NET261126' }),
+    )
+    await waitFor(function () {
+      expect(useListPaymentTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'NET261126' }),
+      )
     })
   })
 
@@ -608,13 +686,13 @@ describe('AdminPayments', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
 
-    const confirmBtn = screen.getByRole('button', { name: 'Xác nhận nhận tiền' })
+    const confirmBtn = screen.getByRole('button', { name: 'Giả lập nhận tiền' })
     fireEvent.click(confirmBtn)
 
     const amountInput = screen.getByLabelText('Số tiền thực nhận (VNĐ)') as HTMLInputElement
     expect(amountInput.value).toBe('300.000')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận tiền' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Giả lập đã nhận tiền' }))
 
     await waitFor(function () {
       expect(confirmTransferMutateAsync).toHaveBeenCalledWith({

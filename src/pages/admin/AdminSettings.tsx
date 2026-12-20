@@ -47,6 +47,9 @@ import type { UpdateSettingsRequest } from '@generated/model/updateSettingsReque
 
 const AUDIT_PAGE_SIZE = 15
 
+/** ten@tenmien: có phần trước @, có tên miền, không khoảng trắng. */
+const SUPPORT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 type EntityFilterValue = 'ALL' | ListConfigAuditEntity
 
 const ENTITY_FILTERS: { value: EntityFilterValue; label: string }[] = [
@@ -352,8 +355,9 @@ export default function AdminSettings() {
     }
 
     const trimmedEmail = form.supportEmail.trim()
-    if (trimmedEmail !== '' && trimmedEmail.includes('@') === false) {
-      const msg = 'Vui lòng nhập địa chỉ email có chứa ký tự @ hoặc để trống.'
+    // Khớp với @Email ở backend: cần cả phần trước @ và tên miền, nếu không server trả 400 chung chung.
+    if (trimmedEmail !== '' && SUPPORT_EMAIL_PATTERN.test(trimmedEmail) === false) {
+      const msg = 'Vui lòng nhập email đúng dạng ten@tenmien.vn hoặc để trống.'
       setFieldErrors({ supportEmail: msg })
       notify.warning('Email hỗ trợ không hợp lệ', msg)
       return
