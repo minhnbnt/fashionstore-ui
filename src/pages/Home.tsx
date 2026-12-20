@@ -8,7 +8,6 @@ import {
   Editorial,
   LogoStrip,
   ProductGrid,
-  Testimonials,
 } from '../components/home/Sections'
 import SitePopup from '../components/SitePopup'
 
@@ -31,7 +30,6 @@ export default function Home() {
       <BannerStrip />
       <DealMarquee />
       <Editorial />
-      <Testimonials />
       <SitePopup />
     </main>
   )

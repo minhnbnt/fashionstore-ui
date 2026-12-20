@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useListCategories } from '@generated/endpoints/categories/categories'
 import { useSearch } from '@generated/endpoints/search/search'
 import { useListPageLinks } from '@generated/endpoints/site-content/site-content'
-import { Star, Truck, ShieldCheck, ArrowsLeftRight, ArrowRight } from '@phosphor-icons/react'
+import { Truck, ShieldCheck, ArrowsLeftRight, ArrowRight } from '@phosphor-icons/react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import {
@@ -15,7 +15,6 @@ import {
 import { priceLabel } from '@/lib/format'
 
 import SimilarityBadge from '../search/SimilarityBadge'
-import UserAvatar from '../UserAvatar'
 import WishlistButton from '../WishlistButton'
 
 import type { CategoryResponse } from '@generated/model/categoryResponse'
@@ -313,40 +312,6 @@ export function Editorial() {
           </div>
         </div>
       </Reveal>
-    </section>
-  )
-}
-
-const QUOTES = [
-  { text: 'Áo dày dặn mà giá sinh viên, mặc 3 tháng chưa xù.', name: 'Linh, Hà Nội' },
-  { text: 'Đặt hôm trước hôm sau có, gói hộp hồng xinh xỉu.', name: 'Trâm, Sài Gòn' },
-  { text: 'Váy lên form đúng ảnh, đi làm ai cũng hỏi link.', name: 'An, Đà Nẵng' },
-]
-
-export function Testimonials() {
-  return (
-    <section className="mx-auto max-w-[1400px] px-4 pb-12">
-      <h2 className="text-3xl font-extrabold tracking-tighter">Khách nói gì</h2>
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {QUOTES.map(function (q) {
-          return (
-            <figure key={q.name} className="glass rounded-3xl p-6">
-              <div className="flex gap-1 text-sky-400">
-                <Star size={14} weight="fill" />
-                <Star size={14} weight="fill" />
-                <Star size={14} weight="fill" />
-                <Star size={14} weight="fill" />
-                <Star size={14} weight="fill" />
-              </div>
-              <blockquote className="mt-3 text-sm leading-relaxed">“{q.text}”</blockquote>
-              <figcaption className="mt-3 flex items-center gap-2.5 text-xs font-bold text-zinc-500 dark:text-zinc-400">
-                <UserAvatar name={q.name} size={28} />
-                {q.name}
-              </figcaption>
-            </figure>
-          )
-        })}
-      </div>
     </section>
   )
 }
