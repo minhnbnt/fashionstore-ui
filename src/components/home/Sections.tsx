@@ -292,7 +292,7 @@ export function Editorial() {
       />
       <Reveal>
         <h2 className="text-3xl font-extrabold tracking-tighter md:text-4xl">
-          Tối giản phom dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
+          Tối giản form dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
         </h2>
         <p className="mt-3 max-w-[55ch] leading-relaxed text-zinc-600 dark:text-zinc-300">
           Thiết kế ứng dụng dễ mặc mỗi ngày, tích hợp trợ lý mua sắm và phòng thử đồ ảo giúp bạn
