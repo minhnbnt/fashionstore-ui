@@ -164,6 +164,17 @@ export function paymentStatusLabel(status: string | null | undefined): string {
   return status ?? 'Không rõ'
 }
 
+/** Sàn chỉ hỗ trợ COD và VietQR (enum PaymentMethod ở backend). */
+export function paymentMethodLabel(method: string | null | undefined): string {
+  if (method === 'COD') {
+    return 'Thanh toán khi nhận hàng (COD)'
+  }
+  if (method === 'VIETQR') {
+    return 'Chuyển khoản VietQR'
+  }
+  return method ?? 'Không rõ'
+}
+
 export function codUnavailableReason(total: number, min: number, max: number): string | null {
   if (min > 0 && total < min) {
     return 'Đơn hàng dưới ' + formatVnd(min) + ' không hỗ trợ thanh toán COD'

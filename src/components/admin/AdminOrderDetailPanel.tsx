@@ -24,6 +24,7 @@ import {
   statusBadgeClass,
   statusLabel,
 } from '@/lib/order/orderMonitoring'
+import { paymentMethodLabel, paymentStatusLabel } from '@/lib/order/orderStatus'
 import { cn, dangerButtonClass, FOCUS_RING_CLASS } from '@/lib/ui/styles'
 
 import type { AdminOrderDetailResponse } from '@generated/model/adminOrderDetailResponse'
@@ -43,25 +44,6 @@ const RETURN_STATUS_LABELS: Record<string, string> = {
   APPROVED: 'Shop đã duyệt, chờ nhận hàng',
   REJECTED: 'Shop từ chối',
   COMPLETED: 'Đã hoàn tất',
-}
-
-function paymentMethodLabel(method: string | null | undefined): string {
-  if (method === 'COD') {
-    return 'Thanh toán khi nhận hàng (COD)'
-  }
-  if (method === 'VNPAY') {
-    return 'VNPay'
-  }
-  if (method === 'MOMO') {
-    return 'Ví MoMo'
-  }
-  if (method === 'BANK_TRANSFER') {
-    return 'Chuyển khoản ngân hàng'
-  }
-  if (method === 'CARD') {
-    return 'Thẻ ngân hàng'
-  }
-  return method ?? 'Không rõ'
 }
 
 function returnReasonLabel(reason: string | null | undefined): string {
@@ -285,9 +267,7 @@ function DetailBody({
           )}
           <MoneyRow label="Tổng cộng" value={order.total ?? 0} strong />
           <p className="pt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {paymentMethodLabel(detail.paymentMethod)} ·{' '}
-            {order.paymentStatus === 'COLLECTED' && 'Đã thu tiền'}
-            {order.paymentStatus !== 'COLLECTED' && 'Chưa thu tiền'}
+            {paymentMethodLabel(detail.paymentMethod)} · {paymentStatusLabel(order.paymentStatus)}
           </p>
         </div>
       </section>
