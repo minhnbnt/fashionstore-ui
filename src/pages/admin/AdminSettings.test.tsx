@@ -260,6 +260,19 @@ describe('AdminSettings', () => {
     expect(siteNameInput.value).toBe('Nét Store')
   })
 
+  it('chặn lưu khi email hỗ trợ thiếu tên miền như "a@"', function () {
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Email hỗ trợ'), { target: { value: 'a@' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình' }))
+
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Email hỗ trợ không hợp lệ',
+      'Vui lòng nhập email đúng dạng ten@tenmien.vn hoặc để trống.',
+    )
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('gọi mutateAsync thông qua notify.promise khi submit hợp lệ', async function () {
     renderPage()
 
