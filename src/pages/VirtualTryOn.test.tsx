@@ -44,7 +44,6 @@ function makeProduct(overrides?: Partial<ProductResponse>): ProductResponse {
 
 function renderTryOnPage(
   props: {
-    vtonUrl?: string
     runTryOn?: (input: DirectTryOnInput) => Promise<DirectTryOnResult>
     productId?: string
   } = {},
@@ -60,10 +59,7 @@ function renderTryOnPage(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/try-on/' + pid]}>
         <Routes>
-          <Route
-            path="/try-on/:id"
-            element={<VirtualTryOn vtonUrl={props.vtonUrl} runTryOn={props.runTryOn} />}
-          />
+          <Route path="/try-on/:id" element={<VirtualTryOn runTryOn={props.runTryOn} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -285,7 +281,6 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArg.personFile).toBe(personFile)
     expect(callArg.garmentImageUrl).toBe('https://assets.test/garment-p1.png')
     expect(callArg.mode).toBe('top')
-    expect(callArg.vtonUrl).toBeUndefined()
     expect(typeof callArg.onStatus).toBe('function')
 
     const resultImg = (await screen.findByAltText('Ảnh kết quả mặc thử')) as HTMLImageElement
@@ -373,7 +368,6 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArgBlack.personFile).toBe(personFile)
     expect(callArgBlack.garmentImageUrl).toBe('https://assets.test/garment-black.png')
     expect(callArgBlack.mode).toBe('top')
-    expect(callArgBlack.vtonUrl).toBeUndefined()
     expect(typeof callArgBlack.onStatus).toBe('function')
   })
 
