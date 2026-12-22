@@ -133,6 +133,8 @@ describe('orderItem', () => {
       id: 'o2',
       code: 'ORD-2',
       status: 'CANCELLED',
+      paymentMethod: 'VIETQR',
+      paymentStatus: 'REFUND_PENDING',
       shippingCarrier: 'GHN',
       trackingCode: 'VN-ORD-2',
       shippedAt: '2026-10-18T10:00:00Z',
@@ -149,6 +151,8 @@ describe('orderItem', () => {
     expect(item.shippingCarrier).toBe('GHN')
     expect(item.trackingCode).toBe('VN-ORD-2')
     expect(item.returnStatus).toBe('REQUESTED')
+    expect(item.paymentMethod).toBe('VIETQR')
+    expect(item.paymentStatus).toBe('REFUND_PENDING')
     expect(item.cancelReason).toBe('Khác')
     expect(item.shippedAt).toBe('2026-10-18T10:00:00Z')
     expect(item.deliveredAt).toBe('2026-10-19T12:00:00Z')

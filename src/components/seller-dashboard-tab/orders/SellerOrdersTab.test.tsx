@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import SellerOrdersTab from './SellerOrdersTab'
 
 const { sellerOrdersState } = vi.hoisted(() => ({
-  sellerOrdersState: { useShippingFixture: false },
+  sellerOrdersState: { fixture: 'default' as 'default' | 'shipping' | 'prepaid' },
 }))
 
 import type { OrderResponse } from '@generated/model/orderResponse'
@@ -94,9 +94,51 @@ const shippingOrder: OrderResponse = {
   items: [],
 }
 
+const prepaidOrders: OrderResponse[] = [
+  {
+    id: 'order-4',
+    code: 'ORD-VQR-SHIP',
+    shopId: 'shop-1',
+    buyerId: 'buyer-4',
+    status: 'SHIPPING',
+    paymentStatus: 'PAID',
+    paymentMethod: 'VIETQR',
+    shippingCarrier: 'GHN',
+    trackingCode: 'VN-VQR4',
+    subtotal: 300000,
+    shippingFee: 30000,
+    total: 330000,
+    shippingName: 'Pham Van D',
+    shippingPhone: '0911222333',
+    shippingAddress: '12 Nguyen Trai, Ha Noi',
+    createdAt: '2026-10-26T13:00:00Z',
+    items: [],
+  },
+  {
+    id: 'order-5',
+    code: 'ORD-VQR-DEL',
+    shopId: 'shop-1',
+    buyerId: 'buyer-5',
+    status: 'DELIVERED',
+    paymentStatus: 'PAID',
+    paymentMethod: 'VIETQR',
+    subtotal: 150000,
+    shippingFee: 20000,
+    total: 170000,
+    shippingName: 'Do Thi E',
+    shippingPhone: '0922333444',
+    shippingAddress: '34 Cau Giay, Ha Noi',
+    createdAt: '2026-10-26T14:00:00Z',
+    items: [],
+  },
+]
+
 function activeOrderList(): OrderResponse[] {
-  if (sellerOrdersState.useShippingFixture) {
+  if (sellerOrdersState.fixture === 'shipping') {
     return [shippingOrder]
+  }
+  if (sellerOrdersState.fixture === 'prepaid') {
+    return prepaidOrders
   }
   return mockOrders
 }
@@ -214,7 +256,7 @@ describe('SellerOrdersTab', () => {
   })
 
   it('rendersShippingTrackingCodeAndAddTrackingActionForShippingOrder', () => {
-    sellerOrdersState.useShippingFixture = true
+    sellerOrdersState.fixture = 'shipping'
     const queryClient = new QueryClient()
 
     const html = renderToString(
@@ -229,9 +271,40 @@ describe('SellerOrdersTab', () => {
       ),
     )
 
-    sellerOrdersState.useShippingFixture = false
+    sellerOrdersState.fixture = 'default'
     expect(html).toContain('Cập nhật hành trình')
     expect(html).toContain('GHN')
     expect(html).toContain('VN-SHIP3')
+    expect(html).toContain('Hoàn tất thu COD')
+    expect(html).toContain('Tổng thu COD: ')
+  })
+
+  it('rendersPrepaidVietQrLabelsWithoutCodCollectionText', () => {
+    sellerOrdersState.fixture = 'prepaid'
+    const queryClient = new QueryClient()
+
+    const html = renderToString(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/shop?tab=orders'] },
+          createElement(SellerOrdersTab, { shopId: 'shop-1' }),
+        ),
+      ),
+    )
+
+    sellerOrdersState.fixture = 'default'
+    expect(html).toContain('ORD-VQR-SHIP')
+    expect(html).toContain('ORD-VQR-DEL')
+    expect(html).toContain('Chuyển khoản VietQR')
+    expect(html).toContain('Đã thanh toán')
+    expect(html).toContain('Xác nhận đã giao hàng')
+    expect(html).toContain('Tổng thanh toán: ')
+    expect(html).toContain('Đã giao hàng')
+    expect(html).not.toContain('Hoàn tất thu COD')
+    expect(html).not.toContain('Tổng thu COD')
+    expect(html).not.toContain('Đã thu COD')
   })
 })
