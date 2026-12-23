@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import {
@@ -83,6 +83,7 @@ export default function PageEditor({ page, onBack, onSaved, onDeleted }: Props) 
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false)
   const create = useCreatePage()
   const update = useUpdatePage()
   const publish = usePublishPage()
@@ -116,6 +117,18 @@ export default function PageEditor({ page, onBack, onSaved, onDeleted }: Props) 
   if (unpublish.isError) {
     error = hookErrorMessage('adminPageStatus', unpublish.error)
   }
+
+  // BrowserRouter không có useBlocker: chỉ chặn được tải lại / đóng tab khi còn nội dung chưa lưu.
+  useEffect(() => {
+    if (hasEdits === false) {
+      return
+    }
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [hasEdits])
 
   function handleBackClick() {
     if (hasEdits) {
@@ -161,18 +174,29 @@ export default function PageEditor({ page, onBack, onSaved, onDeleted }: Props) 
     )
   }
 
+  function runUnpublish() {
+    if (page?.id === undefined) {
+      return
+    }
+    unpublish.mutate(
+      { id: page.id },
+      {
+        onSuccess: (response) => {
+          setConfirmUnpublish(false)
+          onSaved(takeData(response), 'Đã gỡ xuất bản, trang về nháp.')
+        },
+        onError: (err) => notify.fromError(err, 'adminPageStatus'),
+      },
+    )
+  }
+
   function handleStatus() {
     if (page?.id === undefined) {
       return
     }
     if (published) {
-      unpublish.mutate(
-        { id: page.id },
-        {
-          onSuccess: (response) => onSaved(takeData(response), 'Đã gỡ xuất bản, trang về nháp.'),
-          onError: (err) => notify.fromError(err, 'adminPageStatus'),
-        },
-      )
+      unpublish.reset()
+      setConfirmUnpublish(true)
       return
     }
     publish.mutate(
@@ -432,6 +456,17 @@ export default function PageEditor({ page, onBack, onSaved, onDeleted }: Props) 
             },
           )
         }}
+      />
+
+      <ConfirmDialog
+        open={confirmUnpublish && published}
+        variant="danger"
+        title="Gỡ xuất bản trang?"
+        description={`Trang "${page?.title ?? ''}" sẽ về nháp và khách không xem được nữa cho tới khi bạn xuất bản lại.`}
+        confirmLabel="Gỡ xuất bản"
+        isPending={unpublish.isPending}
+        onCancel={() => setConfirmUnpublish(false)}
+        onConfirm={runUnpublish}
       />
 
       <ConfirmDialog

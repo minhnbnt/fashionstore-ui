@@ -45,7 +45,7 @@ function HeroEmptyBrandCard() {
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3.5 py-1.5 text-xs font-bold text-indigo-900 dark:bg-white/10 dark:text-sky-200">
             <Storefront size={14} weight="bold" />
-            DHMQ Marketplace
+            Nét Marketplace
           </span>
           <span className="h-3 w-3 rounded-full bg-gradient-to-br from-indigo-900 to-sky-400" />
         </div>
@@ -71,7 +71,7 @@ function HeroEmptyBrandCard() {
             <Sparkle size={20} weight="duotone" className="text-indigo-800 dark:text-indigo-300" />
             <p className="mt-2 text-xs font-bold">Gợi ý thông minh</p>
             <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Tìm đồ chuẩn gu cùng Trợ lý DHMQ
+              Tìm đồ chuẩn gu cùng Trợ lý Nét
             </p>
           </div>
         </div>
@@ -112,7 +112,7 @@ function HeroAccentFallbackCard() {
           Khám phá bộ sưu tập
         </p>
         <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
-          Xem toàn bộ sản phẩm đang mở bán trên DHMQ
+          Xem toàn bộ sản phẩm đang mở bán trên Nét
         </p>
       </div>
     </Link>
@@ -141,7 +141,7 @@ function HeroProductShowcase(props: { items: ProductSummaryResponse[]; isPending
       >
         <img
           src={urlOrPlaceholder(primary.defaultImageUrl)}
-          alt={primary.name ?? 'Sản phẩm nổi bật DHMQ'}
+          alt={primary.name ?? 'Sản phẩm nổi bật Nét'}
           width={640}
           height={800}
           onError={handleImageError}
@@ -176,7 +176,7 @@ function HeroProductShowcase(props: { items: ProductSummaryResponse[]; isPending
           >
             <img
               src={urlOrPlaceholder(second.defaultImageUrl)}
-              alt={second.name ?? 'Sản phẩm DHMQ'}
+              alt={second.name ?? 'Sản phẩm Nét'}
               width={420}
               height={420}
               onError={handleImageError}
@@ -202,7 +202,7 @@ function HeroProductShowcase(props: { items: ProductSummaryResponse[]; isPending
           >
             <img
               src={urlOrPlaceholder(third.defaultImageUrl)}
-              alt={third.name ?? 'Sản phẩm DHMQ'}
+              alt={third.name ?? 'Sản phẩm Nét'}
               width={420}
               height={420}
               onError={handleImageError}
@@ -254,13 +254,13 @@ export default function Hero() {
         >
           <p className="glass inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-[0.14em] text-blue-700 uppercase dark:text-sky-200">
             <Sparkle size={14} weight="fill" />
-            Bộ sưu tập mới · DHMQ Marketplace
+            Bộ sưu tập mới · Nét Marketplace
           </p>
 
           <h1 className="mt-5 text-4xl leading-[1.06] font-extrabold tracking-tighter md:text-5xl lg:text-6xl">
             Phong cách chuẩn gu,
             <br />
-            <span className="text-gradient">đậm chất DHMQ</span>
+            <span className="text-gradient">đậm chất Nét</span>
           </h1>
 
           <p className="mt-4 max-w-[46ch] text-base leading-relaxed text-zinc-600 dark:text-zinc-300">

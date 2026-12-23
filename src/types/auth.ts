@@ -1,6 +1,8 @@
 export interface Credentials {
   email: string
   password: string
+  /** Token từ widget captcha (Turnstile) khi server bật bảo mật. */
+  captchaToken?: string
 }
 
 export type UserRole = 'admin' | 'shop' | 'customer'

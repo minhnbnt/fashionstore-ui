@@ -55,18 +55,18 @@ describe('useTheme', () => {
     expect(screen.getByTestId('theme-header').textContent).toBe('dark')
     expect(screen.getByTestId('theme-toaster').textContent).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(window.localStorage.getItem('dhmq:theme')).toBe('dark')
+    expect(window.localStorage.getItem('net:theme')).toBe('dark')
 
     fireEvent.click(screen.getByTestId('toggle-toaster'))
 
     expect(screen.getByTestId('theme-header').textContent).toBe('light')
     expect(screen.getByTestId('theme-toaster').textContent).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
-    expect(window.localStorage.getItem('dhmq:theme')).toBe('light')
+    expect(window.localStorage.getItem('net:theme')).toBe('light')
   })
 
-  it('đọc fallback từ khóa cũ net:theme khi chưa có dhmq:theme và bật class .dark', () => {
-    window.localStorage.setItem('net:theme', 'dark')
+  it('đọc fallback từ khóa cũ dhmq:theme khi chưa có net:theme và bật class .dark', () => {
+    window.localStorage.setItem('dhmq:theme', 'dark')
 
     render(createElement(ThemeConsumer, { id: 'legacy' }))
 
@@ -77,21 +77,21 @@ describe('useTheme', () => {
 
     expect(screen.getByTestId('theme-legacy').textContent).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
-    expect(window.localStorage.getItem('dhmq:theme')).toBe('light')
+    expect(window.localStorage.getItem('net:theme')).toBe('light')
   })
 
-  it('ưu tiên dhmq:theme hơn khóa cũ net:theme và phản ứng với storage event', () => {
-    window.localStorage.setItem('net:theme', 'dark')
-    window.localStorage.setItem('dhmq:theme', 'light')
+  it('ưu tiên net:theme hơn khóa cũ dhmq:theme và phản ứng với storage event', () => {
+    window.localStorage.setItem('dhmq:theme', 'dark')
+    window.localStorage.setItem('net:theme', 'light')
 
     render(createElement(ThemeConsumer, { id: 'sync' }))
 
     expect(screen.getByTestId('theme-sync').textContent).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
 
-    window.localStorage.setItem('dhmq:theme', 'dark')
+    window.localStorage.setItem('net:theme', 'dark')
     act(() => {
-      window.dispatchEvent(new StorageEvent('storage', { key: 'dhmq:theme', newValue: 'dark' }))
+      window.dispatchEvent(new StorageEvent('storage', { key: 'net:theme', newValue: 'dark' }))
     })
 
     expect(screen.getByTestId('theme-sync').textContent).toBe('dark')

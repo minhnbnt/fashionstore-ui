@@ -1,23 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { DEFAULT_VTON_API_URL, inferTryOnMode, readVtonConfig, runDirectTryOn } from './vtonClient'
+import { inferTryOnMode, runDirectTryOn } from './vtonClient'
 
 import type { DirectTryOnInput } from './vtonClient'
 
-const { mockConnect, mockGetSession, mockSubmit } = vi.hoisted(function () {
+const { mockGetSession } = vi.hoisted(function () {
   return {
-    mockConnect: vi.fn(),
     mockGetSession: vi.fn(),
-    mockSubmit: vi.fn(),
-  }
-})
-
-vi.mock('@gradio/client', function () {
-  return {
-    Client: {
-      connect: mockConnect,
-    },
   }
 })
 
@@ -35,13 +25,6 @@ function makePersonFile(): File {
   return new File(['person-bytes'], 'person.png', { type: 'image/png' })
 }
 
-// Mô phỏng SubmitIterable<GradioEvent> mà client.submit() trả về
-async function* iterableOf(messages: unknown[]) {
-  for (const message of messages) {
-    yield message
-  }
-}
-
 function makeInput(overrides?: Partial<DirectTryOnInput>): DirectTryOnInput {
   return {
     personFile: makePersonFile(),
@@ -51,10 +34,16 @@ function makeInput(overrides?: Partial<DirectTryOnInput>): DirectTryOnInput {
   }
 }
 
+function stubSession(token: string | null) {
+  mockGetSession.mockResolvedValue({
+    data: { session: token === null ? null : { access_token: token } },
+    error: null,
+  })
+}
+
 beforeEach(function () {
-  mockConnect.mockReset()
   mockGetSession.mockReset()
-  mockSubmit.mockReset()
+  vi.stubEnv('VITE_AI_BACKEND_URL', 'http://ai.test')
 })
 
 afterEach(function () {
@@ -80,22 +69,9 @@ describe('inferTryOnMode', function () {
   })
 })
 
-describe('readVtonConfig', function () {
-  it('đọc VITE_VTON_API_URL từ biến môi trường hoặc fallback về DEFAULT_VTON_API_URL khi rỗng', function () {
-    vi.stubEnv('VITE_VTON_API_URL', 'http://localhost:8001')
-    expect(readVtonConfig()).toEqual({ vtonUrl: 'http://localhost:8001' })
-
-    vi.stubEnv('VITE_VTON_API_URL', '   ')
-    expect(readVtonConfig()).toEqual({ vtonUrl: DEFAULT_VTON_API_URL })
-  })
-})
-
 describe('runDirectTryOn', function () {
-  it('ném lỗi khi chưa đăng nhập hoặc thiếu access_token mà không gọi fetch hay Client.connect', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: null },
-      error: null,
-    })
+  it('ném lỗi khi chưa đăng nhập hoặc thiếu access_token mà không gọi fetch', async function () {
+    stubSession(null)
     const mockFetch = vi.fn()
     vi.stubGlobal('fetch', mockFetch)
 
@@ -104,25 +80,34 @@ describe('runDirectTryOn', function () {
     )
 
     expect(mockFetch).not.toHaveBeenCalled()
-    expect(mockConnect).not.toHaveBeenCalled()
   })
 
-  it('tải ảnh garment, kết nối kèm Bearer JWT, submit /process_images rồi đọc stream event, chuyển tiếp status và tải ảnh kết quả kèm Bearer JWT', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
+  it('ném lỗi khi thiếu VITE_AI_BACKEND_URL', async function () {
+    stubSession('test-jwt')
+    vi.stubEnv('VITE_AI_BACKEND_URL', '')
+    const mockFetch = vi.fn()
+    vi.stubGlobal('fetch', mockFetch)
 
-    const garmentBlob = new Blob(['garment-data'], { type: 'image/jpeg' })
+    await expect(runDirectTryOn(makeInput())).rejects.toThrow('Chưa cấu hình máy chủ AI')
+
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('gửi FormData kèm Bearer tới /api/try-on, bắn status generating rồi tải ảnh kết quả về blob', async function () {
+    stubSession('test-jwt')
     const resultBlob = new Blob(['result-png-data'], { type: 'image/png' })
-    const mockFetch = vi.fn(async function (url: string) {
-      if (url === 'https://assets.test/garment.jpg') {
-        return new Response(garmentBlob, {
-          status: 200,
-          headers: { 'content-type': 'image/jpeg' },
-        })
+    const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async function (
+      url: string,
+    ) {
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
       }
-      if (url === 'http://localhost:8001/gradio_api/file=out.png') {
+      if (url === 'https://assets.test/tryon/abc.png') {
         return new Response(resultBlob, {
           status: 200,
           headers: { 'content-type': 'image/png' },
@@ -132,89 +117,51 @@ describe('runDirectTryOn', function () {
     })
     vi.stubGlobal('fetch', mockFetch)
 
-    mockSubmit.mockImplementation(function () {
-      return iterableOf([
-        { type: 'status', stage: 'pending', queue: true, position: 2, size: 5, eta: 31 },
-        {
-          type: 'status',
-          stage: 'generating',
-          queue: false,
-          eta: 12,
-          progress_data: [
-            { progress: 0.42, index: null, length: null, unit: null, desc: 'Ghép trang phục' },
-          ],
-        },
-        {
-          type: 'data',
-          data: [
-            [{ image: { url: 'http://localhost:8001/gradio_api/file=out.png' }, caption: null }],
-          ],
-        },
-        { type: 'status', stage: 'complete', queue: false },
-      ])
-    })
-    mockConnect.mockResolvedValue({
-      submit: mockSubmit,
-    })
-
     const onStatus = vi.fn()
     const personFile = makePersonFile()
     const output = await runDirectTryOn({
       personFile,
       garmentImageUrl: 'https://assets.test/garment.jpg',
       mode: 'top',
-      vtonUrl: 'http://localhost:8001',
       onStatus,
     })
 
-    expect(mockFetch).toHaveBeenNthCalledWith(1, 'https://assets.test/garment.jpg')
-    expect(mockConnect).toHaveBeenCalledWith('http://localhost:8001', {
-      headers: { Authorization: 'Bearer test-jwt' },
-    })
-    expect(mockSubmit).toHaveBeenCalledTimes(1)
-    const submitArgs = mockSubmit.mock.calls[0]
-    expect(submitArgs?.[0]).toBe('/process_images')
-    const payload = submitArgs?.[1] as { images: File[]; mode: string }
-    expect(payload.mode).toBe('top')
-    expect(payload.images[0]).toBe(personFile)
-    expect(payload.images[1]).toBeInstanceOf(File)
-    expect(payload.images[1]?.name).toBe('garment.jpg')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    const postArgs = mockFetch.mock.calls[0]
+    expect(postArgs?.[0]).toBe('http://ai.test/api/try-on')
+    const postInit = postArgs?.[1] as RequestInit
+    expect(postInit.method).toBe('POST')
+    expect((postInit.headers as Record<string, string>).Authorization).toBe('Bearer test-jwt')
+    const form = postInit.body as FormData
+    expect(form.get('mode')).toBe('top')
+    expect(form.get('garmentUrl')).toBe('https://assets.test/garment.jpg')
+    expect(form.get('person')).toBe(personFile)
 
-    expect(onStatus).toHaveBeenCalledWith({
-      stage: 'pending',
-      position: 2,
-      size: 5,
-      eta: 31,
-      progress: null,
-      stepDesc: null,
-    })
+    expect(onStatus).toHaveBeenCalledTimes(1)
     expect(onStatus).toHaveBeenCalledWith({
       stage: 'generating',
       position: null,
       size: null,
-      eta: 12,
-      progress: 0.42,
-      stepDesc: 'Ghép trang phục',
+      eta: null,
+      progress: null,
+      stepDesc: null,
     })
 
-    expect(mockFetch).toHaveBeenNthCalledWith(2, 'http://localhost:8001/gradio_api/file=out.png', {
-      headers: { Authorization: 'Bearer test-jwt' },
-    })
+    expect(mockFetch.mock.calls[1]?.[0]).toBe('https://assets.test/tryon/abc.png')
     expect(output.blob).toBeInstanceOf(Blob)
     expect(output.objectUrl).toMatch(/^blob:/)
   })
 
-  it('không có onStatus thì vẫn chạy trọn vẹn luồng submit mà không lỗi', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
+  it('không có onStatus thì vẫn chạy trọn vẹn luồng mà không lỗi', async function () {
+    stubSession('test-jwt')
     const mockFetch = vi.fn(async function (url: string) {
-      if (url === 'https://assets.test/garment.jpg') {
-        return new Response(new Blob(['garment'], { type: 'image/jpeg' }), {
-          status: 200,
-          headers: { 'content-type': 'image/jpeg' },
-        })
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
       }
       return new Response(new Blob(['result'], { type: 'image/png' }), {
         status: 200,
@@ -222,112 +169,59 @@ describe('runDirectTryOn', function () {
       })
     })
     vi.stubGlobal('fetch', mockFetch)
-    mockSubmit.mockImplementation(function () {
-      return iterableOf([
-        {
-          type: 'data',
-          data: [[{ url: 'http://localhost:8001/gradio_api/file=out.png' }]],
-        },
-      ])
-    })
-    mockConnect.mockResolvedValue({
-      submit: mockSubmit,
-    })
 
     const output = await runDirectTryOn(makeInput())
     expect(output.objectUrl).toMatch(/^blob:/)
   })
 
-  it('chuyển status stage=error thành lỗi tiếng Việt', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
+  it('backend trả lỗi kèm message tiếng Việt thì chuyển tiếp nguyên văn', async function () {
+    stubSession('test-jwt')
     const mockFetch = vi.fn(async function () {
-      return new Response(new Blob(['garment'], { type: 'image/png' }), {
-        status: 200,
-        headers: { 'content-type': 'image/png' },
-      })
+      return new Response(
+        JSON.stringify({ message: 'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.' }),
+        { status: 502, headers: { 'content-type': 'application/json' } },
+      )
     })
     vi.stubGlobal('fetch', mockFetch)
-    mockSubmit.mockImplementation(function () {
-      return iterableOf([
-        { type: 'status', stage: 'error', queue: false, message: 'CUDA out of memory' },
-      ])
-    })
-    mockConnect.mockResolvedValue({
-      submit: mockSubmit,
-    })
 
     await expect(runDirectTryOn(makeInput())).rejects.toThrow(
       'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.',
     )
   })
 
-  it('stream kết thúc mà không có event data nào → ném lỗi tiếng Việt', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
+  it('backend trả lỗi không đọc được message thì dùng message mặc định', async function () {
+    stubSession('test-jwt')
     const mockFetch = vi.fn(async function () {
-      return new Response(new Blob(['garment'], { type: 'image/png' }), {
-        status: 200,
-        headers: { 'content-type': 'image/png' },
-      })
+      return new Response('gateway exploded', { status: 502 })
     })
     vi.stubGlobal('fetch', mockFetch)
-    mockSubmit.mockImplementation(function () {
-      return iterableOf([{ type: 'status', stage: 'complete', queue: false }])
-    })
-    mockConnect.mockResolvedValue({
-      submit: mockSubmit,
-    })
 
     await expect(runDirectTryOn(makeInput())).rejects.toThrow(
       'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.',
     )
   })
 
-  it('ném lỗi tiếng Việt khi tải ảnh garment bị lỗi 404 hoặc lỗi mạng', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
-    const mockFetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }))
-    vi.stubGlobal('fetch', mockFetch)
+  it('lỗi mạng khi gọi route hoặc tải ảnh kết quả thất bại thì ném lỗi tiếng Việt', async function () {
+    stubSession('test-jwt')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')))
 
     await expect(runDirectTryOn(makeInput())).rejects.toThrow(
-      'Không tải được ảnh sản phẩm, vui lòng thử lại sau.',
+      'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.',
     )
-    expect(mockConnect).not.toHaveBeenCalled()
-  })
 
-  it('ném lỗi tiếng Việt khi tải ảnh kết quả từ vton-ai trả về 401 hoặc 404', async function () {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt' } },
-      error: null,
-    })
+    stubSession('test-jwt')
     const mockFetch = vi.fn(async function (url: string) {
-      if (url === 'https://assets.test/garment.jpg') {
-        return new Response(new Blob(['garment'], { type: 'image/jpeg' }), {
-          status: 200,
-          headers: { 'content-type': 'image/jpeg' },
-        })
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/missing.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
       }
-      return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
     })
     vi.stubGlobal('fetch', mockFetch)
-    mockSubmit.mockImplementation(function () {
-      return iterableOf([
-        {
-          type: 'data',
-          data: [[{ url: 'http://localhost:8001/gradio_api/file=out.png' }]],
-        },
-      ])
-    })
-    mockConnect.mockResolvedValue({
-      submit: mockSubmit,
-    })
 
     await expect(runDirectTryOn(makeInput())).rejects.toThrow(
       'Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.',

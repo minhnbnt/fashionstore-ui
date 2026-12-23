@@ -44,7 +44,6 @@ function makeProduct(overrides?: Partial<ProductResponse>): ProductResponse {
 
 function renderTryOnPage(
   props: {
-    vtonUrl?: string
     runTryOn?: (input: DirectTryOnInput) => Promise<DirectTryOnResult>
     productId?: string
   } = {},
@@ -60,10 +59,7 @@ function renderTryOnPage(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/try-on/' + pid]}>
         <Routes>
-          <Route
-            path="/try-on/:id"
-            element={<VirtualTryOn vtonUrl={props.vtonUrl} runTryOn={props.runTryOn} />}
-          />
+          <Route path="/try-on/:id" element={<VirtualTryOn runTryOn={props.runTryOn} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -122,6 +118,15 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(mainEl.className).toContain('max-w-7xl')
     const productImg = screen.getByAltText('Áo Sơ Mi Lụa')
     expect(productImg.getAttribute('src')).toBe('https://assets.test/garment-p1.png')
+  })
+
+  it('hiển thị lưu ý mô hình chỉ ghép ảnh 2D và không đo được số đo để tư vấn size', function () {
+    renderTryOnPage()
+
+    const noteEl = screen.getByRole('note')
+    expect(noteEl.textContent).toContain(
+      'Mô hình chỉ ghép ảnh 2D để hỗ trợ hình dung kiểu dáng chứ không đo đạc được kích thước/số đo vóc dáng thực tế của người mua để tư vấn size vừa vặn.',
+    )
   })
 
   it('sản phẩm chưa bật tryOnEnabled thì hiển thị thông báo và nút quay lại trang sản phẩm', function () {
@@ -285,7 +290,6 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArg.personFile).toBe(personFile)
     expect(callArg.garmentImageUrl).toBe('https://assets.test/garment-p1.png')
     expect(callArg.mode).toBe('top')
-    expect(callArg.vtonUrl).toBeUndefined()
     expect(typeof callArg.onStatus).toBe('function')
 
     const resultImg = (await screen.findByAltText('Ảnh kết quả mặc thử')) as HTMLImageElement
@@ -373,7 +377,6 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArgBlack.personFile).toBe(personFile)
     expect(callArgBlack.garmentImageUrl).toBe('https://assets.test/garment-black.png')
     expect(callArgBlack.mode).toBe('top')
-    expect(callArgBlack.vtonUrl).toBeUndefined()
     expect(typeof callArgBlack.onStatus).toBe('function')
   })
 

@@ -554,7 +554,7 @@ export default function SellerChatTab({ shopId, autoReplyText, initialConvId }: 
               onChange={function (e) {
                 setTempAutoReply(e.target.value)
               }}
-              placeholder="VD: Cảm ơn bạn đã ghé thăm DHMQ! Chúng tôi sẽ phản hồi trong ít phút..."
+              placeholder="VD: Cảm ơn bạn đã ghé thăm Nét! Chúng tôi sẽ phản hồi trong ít phút..."
               className="mt-1.5 w-full rounded-2xl border border-zinc-300 bg-white/90 p-3 text-xs text-[#17203a] outline-none placeholder:text-zinc-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-white/15 dark:bg-white/10 dark:text-white"
             />
           </div>

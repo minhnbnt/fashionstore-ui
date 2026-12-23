@@ -11,6 +11,7 @@ export interface OrderItem {
   receivedAt?: string
   returnStatus?: string
   paymentMethod?: string
+  paymentStatus?: string
   note?: string
   items: {
     productId: string

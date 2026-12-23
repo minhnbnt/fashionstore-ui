@@ -92,6 +92,7 @@ function actionItems(stats: AdminStatsResponse): ActionQueueItem[] {
       hint: 'Shop đang xử lý với người mua',
       count: stats.openReturnRequests ?? 0,
       tone: 'warning',
+      to: '/admin/orders?alert=RETURN_OPEN',
     },
   ]
 }
@@ -106,7 +107,7 @@ function pipelineStages(stats: AdminStatsResponse): PipelineStage[] {
     },
     {
       status: 'CONFIRMED',
-      label: 'Đã xác nhận',
+      label: 'Chờ lấy hàng',
       count: stats.confirmedOrders ?? 0,
       fillClass: 'bg-sky-300 dark:bg-sky-300',
     },

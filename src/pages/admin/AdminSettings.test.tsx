@@ -41,7 +41,7 @@ vi.mock('@/hooks/useSession', () => ({
     data: {
       user: {
         id: 'admin-1',
-        email: 'admin@dhmq.vn',
+        email: 'admin@net.vn',
         app_metadata: { role: 'admin' },
       },
     },
@@ -86,9 +86,9 @@ import {
 import { ListConfigAuditEntity } from '@generated/model/listConfigAuditEntity'
 
 const MOCK_SETTINGS = {
-  siteName: 'DHMQ Store',
+  siteName: 'Nét Store',
   hotline: '1900 8888',
-  supportEmail: 'support@dhmq.vn',
+  supportEmail: 'support@net.vn',
   freeShippingThreshold: 500000,
   baseItems: 3,
   shippingBaseFee: 30000,
@@ -211,9 +211,9 @@ describe('AdminSettings', () => {
     const codMinInput = screen.getByLabelText('Tổng đơn tối thiểu COD (VND)') as HTMLInputElement
     const codMaxInput = screen.getByLabelText('Tổng đơn tối đa COD (VND)') as HTMLInputElement
 
-    expect(siteNameInput.value).toBe('DHMQ Store')
+    expect(siteNameInput.value).toBe('Nét Store')
     expect(hotlineInput.value).toBe('1900 8888')
-    expect(emailInput.value).toBe('support@dhmq.vn')
+    expect(emailInput.value).toBe('support@net.vn')
     expect(freeShipInput.value).toBe('500.000')
     expect(baseItemsInput.value).toBe('3')
     expect(baseFeeInput.value).toBe('30.000')
@@ -257,7 +257,20 @@ describe('AdminSettings', () => {
     expect(mutateAsync).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác thay đổi' }))
-    expect(siteNameInput.value).toBe('DHMQ Store')
+    expect(siteNameInput.value).toBe('Nét Store')
+  })
+
+  it('chặn lưu khi email hỗ trợ thiếu tên miền như "a@"', function () {
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Email hỗ trợ'), { target: { value: 'a@' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình' }))
+
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Email hỗ trợ không hợp lệ',
+      'Vui lòng nhập email đúng dạng ten@tenmien.vn hoặc để trống.',
+    )
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('gọi mutateAsync thông qua notify.promise khi submit hợp lệ', async function () {
@@ -267,7 +280,7 @@ describe('AdminSettings', () => {
     const freeShipInput = screen.getByLabelText('Ngưỡng freeship (VND)')
     const codMaxInput = screen.getByLabelText('Tổng đơn tối đa COD (VND)')
 
-    fireEvent.change(siteNameInput, { target: { value: 'DHMQ Fashion' } })
+    fireEvent.change(siteNameInput, { target: { value: 'Nét Fashion' } })
     fireEvent.change(freeShipInput, { target: { value: '600000' } })
     fireEvent.change(screen.getByLabelText('Phí ship cơ bản (VND)'), { target: { value: '25000' } })
     fireEvent.change(codMaxInput, { target: { value: '0' } })
@@ -280,9 +293,9 @@ describe('AdminSettings', () => {
 
     expect(mutateAsync).toHaveBeenCalledWith({
       data: {
-        siteName: 'DHMQ Fashion',
+        siteName: 'Nét Fashion',
         hotline: '1900 8888',
-        supportEmail: 'support@dhmq.vn',
+        supportEmail: 'support@net.vn',
         freeShippingThreshold: 600000,
         baseItems: 3,
         shippingBaseFee: 25000,

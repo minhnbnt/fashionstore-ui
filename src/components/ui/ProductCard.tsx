@@ -98,7 +98,7 @@ export function ProductCard({
         <Link to={productHref} className={cn('block overflow-hidden', FOCUS_RING_CLASS)}>
           <img
             src={urlOrPlaceholder(item.defaultImageUrl)}
-            alt={item.name ?? 'Sản phẩm DHMQ'}
+            alt={item.name ?? 'Sản phẩm Nét'}
             loading="lazy"
             width={600}
             height={750}

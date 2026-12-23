@@ -128,8 +128,9 @@ export default function RejectProductDialog({ product, onClose, onDone }: Props)
         </div>
 
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-          Sản phẩm sẽ bị từ chối duyệt (chuyển sang trạng thái Bị gỡ). Shop sẽ nhận được thông báo
-          kèm lý do trên để tiến hành chỉnh sửa lại thông tin trước khi nộp duyệt tiếp.
+          Sản phẩm sẽ bị từ chối duyệt (chuyển sang trạng thái Bị gỡ) và shop nhận thông báo kèm lý
+          do trên. Shop không tự đăng bán lại được sản phẩm này: cần tạo sản phẩm mới, hoặc admin
+          khôi phục ở tab Bị gỡ.
         </p>
 
         {reject.isError && (

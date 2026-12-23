@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   DownloadSimple,
   ImageSquare,
+  Info,
   UploadSimple,
   Warning,
 } from '@phosphor-icons/react'
@@ -31,7 +32,6 @@ import type { DirectTryOnInput, DirectTryOnResult, TryOnStatus } from '@/lib/ai/
 import type { ProductResponse } from '@generated/model/productResponse'
 
 export interface VirtualTryOnProps {
-  vtonUrl?: string
   runTryOn?: (input: DirectTryOnInput) => Promise<DirectTryOnResult>
 }
 
@@ -381,7 +381,6 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
       personFile: readyFile,
       garmentImageUrl: primaryTryOnImageUrl,
       mode,
-      vtonUrl: props.vtonUrl,
       onStatus,
     })
       .then(function (result) {
@@ -452,9 +451,26 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
       <h1 className="text-2xl font-extrabold tracking-tight text-[#17203a] md:text-[28px] dark:text-white">
         Thử đồ ảo
       </h1>
-      <p className="mt-1.5 mb-6 max-w-[60ch] text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <p className="mt-1.5 mb-4 max-w-[60ch] text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
         Mặc thử trang phục lên ảnh của bạn, ngay trên trang sản phẩm.
       </p>
+
+      <div
+        role="note"
+        className="mb-6 flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+      >
+        <Info
+          size={16}
+          weight="fill"
+          aria-hidden="true"
+          className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
+        />
+        <p>
+          <span className="font-bold">Lưu ý:</span> Mô hình chỉ ghép ảnh 2D để hỗ trợ hình dung kiểu
+          dáng chứ không đo đạc được kích thước/số đo vóc dáng thực tế của người mua để tư vấn size
+          vừa vặn.
+        </p>
+      </div>
 
       <div className="grid flex-1 grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
         {/* Cột 1 — Trang phục */}

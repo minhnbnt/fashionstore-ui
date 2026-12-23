@@ -38,6 +38,7 @@ import { PLACEHOLDER_IMAGE, takeData } from '@/lib/api/apiAdapters'
 import { formatDateTime, formatVnd } from '@/lib/format'
 import { notify } from '@/lib/notifications'
 import { timelineTitle } from '@/lib/order/orderMonitoring'
+import { paymentStatusLabel } from '@/lib/order/orderStatus'
 import { orderItem, returnItem } from '@/lib/seller/sellerAdapters'
 import { useSellerPermissions } from '@/lib/seller/sellerPermissions'
 import { sellerStatusMeta } from '@/lib/seller/sellerStatus'
@@ -94,6 +95,36 @@ function getSlaCountdown(rawCreatedAt: string): SlaStatus {
   }
 
   return { text, isExpired: false, isWarning }
+}
+
+function isPrepaidOrder(order: Pick<OrderItem, 'paymentMethod' | 'paymentStatus'>): boolean {
+  return order.paymentMethod === 'VIETQR' || order.paymentStatus === 'PAID'
+}
+
+function sellerPaymentMethodLabel(method: string | undefined): string {
+  if (method === 'VIETQR') {
+    return 'Chuyển khoản ngân hàng (VietQR)'
+  }
+  if (method === 'COD' || method === undefined) {
+    return 'Thanh toán khi nhận hàng (COD)'
+  }
+  return method
+}
+
+function paymentStatusBadgeClass(status: string | undefined): string {
+  if (status === 'PAID' || status === 'COLLECTED') {
+    return 'rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200'
+  }
+  if (status === 'REFUND_PENDING') {
+    return 'rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-200'
+  }
+  if (status === 'REFUNDED') {
+    return 'rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-400/15 dark:text-sky-200'
+  }
+  if (status === 'FAILED') {
+    return 'rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-400/15 dark:text-rose-200'
+  }
+  return 'rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-bold text-zinc-700 dark:bg-white/10 dark:text-zinc-200'
 }
 
 function handleImageError(event: React.SyntheticEvent<HTMLImageElement>) {
@@ -213,8 +244,13 @@ export default function SellerOrdersTab({ shopId }: Props) {
   const deliverMutation = useDeliver({
     mutation: {
       onSuccess: function () {
+        const prepaid = deliverTargetOrder !== null && isPrepaidOrder(deliverTargetOrder)
         void queryClient.invalidateQueries({ queryKey: getList5QueryKey() })
         setDeliverTargetOrder(null)
+        if (prepaid) {
+          notify.success('Đã xác nhận giao hàng thành công!')
+          return
+        }
         notify.success('Đã xác nhận giao thành công và thu tiền COD!')
       },
       onError: function (err: unknown) {
@@ -455,10 +491,18 @@ export default function SellerOrdersTab({ shopId }: Props) {
     selectAllBtnText = 'Bỏ chọn tất cả'
   }
 
+  let deliverConfirmTitle = 'Xác nhận hoàn tất giao hàng & thu COD?'
   let deliverConfirmDescription =
     'Xác nhận đơn hàng đã được giao thành công và hoàn tất thu tiền COD.'
+  let deliverConfirmLabel = 'Hoàn tất thu COD'
   if (deliverTargetOrder !== null) {
-    deliverConfirmDescription = `Xác nhận đơn hàng #${deliverTargetOrder.code} (${formatVnd(deliverTargetOrder.totalAmount)}) đã giao thành công và thu đủ tiền COD? Hành động này không thể hoàn tác.`
+    if (isPrepaidOrder(deliverTargetOrder)) {
+      deliverConfirmTitle = 'Xác nhận đã giao hàng thành công?'
+      deliverConfirmDescription = `Xác nhận đơn hàng #${deliverTargetOrder.code} (${formatVnd(deliverTargetOrder.totalAmount)}) đã giao thành công? Đơn đã được thanh toán trực tuyến trước đó (không thu COD).`
+      deliverConfirmLabel = 'Xác nhận đã giao hàng'
+    } else {
+      deliverConfirmDescription = `Xác nhận đơn hàng #${deliverTargetOrder.code} (${formatVnd(deliverTargetOrder.totalAmount)}) đã giao thành công và thu đủ tiền COD? Hành động này không thể hoàn tác.`
+    }
   }
 
   return (
@@ -696,8 +740,9 @@ export default function SellerOrdersTab({ shopId }: Props) {
                   'flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300'
               }
 
+              const prepaid = isPrepaidOrder(order)
               let paymentMethodLabel = 'Tổng thanh toán: '
-              if (order.paymentMethod === 'COD' || order.paymentMethod === undefined) {
+              if (!prepaid && (order.paymentMethod === 'COD' || order.paymentMethod === undefined)) {
                 paymentMethodLabel = 'Tổng thu COD: '
               }
               const rawOrder = orderById.get(order.id)
@@ -754,7 +799,7 @@ export default function SellerOrdersTab({ shopId }: Props) {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={function () {
@@ -765,6 +810,16 @@ export default function SellerOrdersTab({ shopId }: Props) {
                         <Eye size={12} weight="bold" />
                         <span>Chi tiết</span>
                       </button>
+                      {order.paymentMethod === 'VIETQR' && (
+                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-400/15 dark:text-sky-200">
+                          Chuyển khoản VietQR
+                        </span>
+                      )}
+                      {order.paymentStatus !== undefined && (
+                        <span className={paymentStatusBadgeClass(order.paymentStatus)}>
+                          {paymentStatusLabel(order.paymentStatus)}
+                        </span>
+                      )}
                       <StatusBadge status={order.status} meta={sellerStatusMeta} />
                     </div>
                   </div>
@@ -923,7 +978,7 @@ export default function SellerOrdersTab({ shopId }: Props) {
                               className={cn(successButtonClass(), 'px-3.5 py-1.5 text-xs')}
                             >
                               <CheckCircle size={14} weight="bold" />
-                              Hoàn tất thu COD
+                              {prepaid ? 'Xác nhận đã giao hàng' : 'Hoàn tất thu COD'}
                             </button>
                           </>
                         )}
@@ -1099,14 +1154,16 @@ export default function SellerOrdersTab({ shopId }: Props) {
 
               <div className="rounded-xl border border-zinc-100 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/5">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300">Phương thức thanh toán</p>
-                <p className="mt-1 font-semibold text-zinc-900 dark:text-white">
-                  {(selectedOrderForDetail.paymentMethod === 'COD' ||
-                    selectedOrderForDetail.paymentMethod === undefined) &&
-                    'Thanh toán khi nhận hàng (COD)'}
-                  {selectedOrderForDetail.paymentMethod !== 'COD' &&
-                    selectedOrderForDetail.paymentMethod !== undefined &&
-                    selectedOrderForDetail.paymentMethod}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-zinc-900 dark:text-white">
+                    {sellerPaymentMethodLabel(selectedOrderForDetail.paymentMethod)}
+                  </p>
+                  {selectedOrderForDetail.paymentStatus !== undefined && (
+                    <span className={paymentStatusBadgeClass(selectedOrderForDetail.paymentStatus)}>
+                      {paymentStatusLabel(selectedOrderForDetail.paymentStatus)}
+                    </span>
+                  )}
+                </div>
                 {(orderById.get(selectedOrderForDetail.id)?.discountAmount ?? 0) > 0 && (
                   <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                     <span className="whitespace-nowrap">Voucher Shop</span>
@@ -1125,7 +1182,8 @@ export default function SellerOrdersTab({ shopId }: Props) {
                   amount={orderById.get(selectedOrderForDetail.id)?.adminDiscountAmount}
                 />
                 <p className="mt-0.5 text-[11px] text-zinc-500">
-                  Tổng thu: {formatVnd(selectedOrderForDetail.totalAmount)}
+                  {isPrepaidOrder(selectedOrderForDetail) ? 'Tổng thanh toán: ' : 'Tổng thu COD: '}
+                  {formatVnd(selectedOrderForDetail.totalAmount)}
                 </p>
               </div>
             </div>
@@ -1509,9 +1567,9 @@ export default function SellerOrdersTab({ shopId }: Props) {
       )}
       <ConfirmDialog
         open={deliverTargetOrder !== null}
-        title="Xác nhận hoàn tất giao hàng & thu COD?"
+        title={deliverConfirmTitle}
         description={deliverConfirmDescription}
-        confirmLabel="Hoàn tất thu COD"
+        confirmLabel={deliverConfirmLabel}
         cancelLabel="Để sau"
         isPending={deliverMutation.isPending}
         onConfirm={function () {

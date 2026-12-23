@@ -179,7 +179,7 @@ export default function MyShopsTab({
             Bạn chưa tham gia gian hàng nào
           </h3>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-            Khởi tạo gian hàng thời trang độc bản trên DHMQ để tiếp cận cộng đồng mua sắm trẻ trung,
+            Khởi tạo gian hàng thời trang độc bản trên Nét để tiếp cận cộng đồng mua sắm trẻ trung,
             hoặc liên hệ chủ shop để nhận thư mời làm nhân viên vận hành.
           </p>
           <div className="mt-5">
@@ -256,7 +256,7 @@ export default function MyShopsTab({
                   {shop.shopStatus === 'PENDING' && (
                     <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
                       <ClockCountdown size={16} weight="bold" className="shrink-0" />
-                      <span>Hồ sơ đang chờ DHMQ phê duyệt định danh (1-3 ngày làm việc).</span>
+                      <span>Hồ sơ đang chờ Nét phê duyệt định danh (1-3 ngày làm việc).</span>
                     </div>
                   )}
 

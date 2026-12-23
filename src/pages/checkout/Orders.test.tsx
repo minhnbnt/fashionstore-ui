@@ -390,7 +390,7 @@ describe('Orders page (1.4.5 + 1.4.6)', () => {
         status: 'AWAITING_PAYMENT',
         paymentMethod: 'VIETQR',
         paymentStatus: 'UNPAID',
-        paymentTxnRef: 'DHMQ5566778899',
+        paymentTxnRef: 'NET5566778899',
         total: 520000,
         items: [],
         createdAt: '2026-11-26T08:00:00Z',
@@ -399,7 +399,7 @@ describe('Orders page (1.4.5 + 1.4.6)', () => {
     retryVietQrMutate.mockImplementation((_variables, options) => {
       options?.onSuccess?.({
         status: 200,
-        data: { txnRef: 'DHMQ5566778899' },
+        data: { txnRef: 'NET5566778899' },
         headers: new Headers(),
       })
     })
@@ -413,6 +413,6 @@ describe('Orders page (1.4.5 + 1.4.6)', () => {
     await user.click(payNowBtn)
 
     expect(retryVietQrMutate).toHaveBeenCalledWith({ id: 'o-awaiting' }, expect.anything())
-    expect(screen.getByText('qr-page:DHMQ5566778899')).toBeTruthy()
+    expect(screen.getByText('qr-page:NET5566778899')).toBeTruthy()
   })
 })

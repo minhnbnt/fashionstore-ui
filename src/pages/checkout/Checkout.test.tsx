@@ -487,7 +487,7 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
             code: 'ORD-QR-1',
             status: 'AWAITING_PAYMENT',
             paymentMethod: 'VIETQR',
-            paymentTxnRef: 'DHMQ1234567890',
+            paymentTxnRef: 'NET1234567890',
           },
         ],
         headers: new Headers(),
@@ -511,7 +511,7 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
       shippingAddress: '123 Lê Lợi, P. Bến Nghé, Q.1, TP.HCM',
       paymentMethod: 'VIETQR',
     })
-    expect(screen.getByText('qr-page:DHMQ1234567890')).toBeTruthy()
+    expect(screen.getByText('qr-page:NET1234567890')).toBeTruthy()
   })
 
   it('tổng đơn vượt codMaxTotal → radio COD bị disabled kèm lý do từ codUnavailableReason và tự chọn VIETQR', () => {

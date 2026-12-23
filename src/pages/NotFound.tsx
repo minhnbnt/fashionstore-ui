@@ -26,7 +26,7 @@ export default function NotFound() {
 
           <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
             Đường dẫn bạn vừa mở không tồn tại hoặc sản phẩm đã được cập nhật. Bạn có thể quay về
-            trang chủ hoặc tìm kiếm mẫu thời trang phù hợp trên DHMQ.
+            trang chủ hoặc tìm kiếm mẫu thời trang phù hợp trên Nét.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">

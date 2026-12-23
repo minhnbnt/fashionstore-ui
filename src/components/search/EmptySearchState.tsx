@@ -78,7 +78,7 @@ export default function EmptySearchState(props: {
                 Có thể bạn sẽ thích
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Những mẫu thời trang bán chạy và nổi bật nhất trên sàn DHMQ
+                Những mẫu thời trang bán chạy và nổi bật nhất trên sàn Nét
               </p>
             </div>
           </div>
