@@ -6,7 +6,6 @@ import {
   getListPaymentGatewaysQueryKey,
   getListPaymentTransactionsQueryKey,
   useApproveWithdrawal,
-  useConfirmPaymentTransfer,
   useListAdminWithdrawals,
   useListPaymentGateways,
   useListPaymentTransactions,
@@ -41,13 +40,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton'
 import StatePanel from '@/components/ui/StatePanel'
 import { fallbackImageOnError, takeData } from '@/lib/api/apiAdapters'
-import {
-  formatDateTime,
-  formatMoneyInput,
-  formatNumberWithDots,
-  formatVnd,
-  parseNumberFromDots,
-} from '@/lib/format'
+import { formatDateTime, formatVnd } from '@/lib/format'
 import { notify, safeErrorMessage } from '@/lib/notifications'
 import {
   badgeToneClass,
@@ -347,8 +340,6 @@ export default function AdminPayments() {
     return gw.code === 'VIETQR'
   })
 
-  // Backend chỉ cho admin giả lập nhận tiền khi cổng VietQR ở chế độ sandbox.
-  const vietQrSandbox = vietQrGateway?.sandboxMode === true
   const codEnabled = codEnabledDraft ?? codGateway?.enabled ?? true
   const vietQrForm = vietQrDraft ?? toVietQrDraft(vietQrGateway)
 
@@ -484,10 +475,6 @@ export default function AdminPayments() {
   const [refundTarget, setRefundTarget] = useState<PaymentTransactionResponse | null>(null)
   const [refundNote, setRefundNote] = useState('')
   const [refundNoteError, setRefundNoteError] = useState<string | null>(null)
-  const [confirmTransferTarget, setConfirmTransferTarget] =
-    useState<PaymentTransactionResponse | null>(null)
-  const [confirmTransferAmount, setConfirmTransferAmount] = useState('')
-  const [confirmTransferError, setConfirmTransferError] = useState<string | null>(null)
 
   const txParams: ListPaymentTransactionsParams = {
     page: txPage,
@@ -505,7 +492,6 @@ export default function AdminPayments() {
 
   const transactionsQuery = useListPaymentTransactions(txParams)
   const markRefundedMutation = useMarkTransactionRefunded()
-  const confirmTransferMutation = useConfirmPaymentTransfer()
 
   let transactions: PaymentTransactionResponse[] = []
   let txTotal = 0
@@ -566,67 +552,6 @@ export default function AdminPayments() {
       )
       .then(function () {
         closeRefundModal()
-        void queryClient.invalidateQueries({ queryKey: getListPaymentTransactionsQueryKey() })
-      })
-      .catch(function () {
-        // Đã hiển thị toast lỗi qua notify.promise
-      })
-  }
-
-  function openConfirmTransferModal(tx: PaymentTransactionResponse) {
-    const totalAmount = tx.amount ?? 0
-    const received = tx.receivedAmount ?? 0
-    const remaining = Math.max(0, totalAmount - received)
-    setConfirmTransferTarget(tx)
-    setConfirmTransferAmount(formatNumberWithDots(remaining))
-    setConfirmTransferError(null)
-  }
-
-  function closeConfirmTransferModal() {
-    if (confirmTransferMutation.isPending) {
-      return
-    }
-    setConfirmTransferTarget(null)
-    setConfirmTransferAmount('')
-    setConfirmTransferError(null)
-  }
-
-  function handleConfirmTransfer(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (confirmTransferTarget === null || confirmTransferTarget.id === undefined) {
-      return
-    }
-    const parsed = parseNumberFromDots(confirmTransferAmount)
-    if (parsed === null || Number.isFinite(parsed) === false || parsed <= 0) {
-      const msg = 'Vui lòng nhập số tiền thực nhận lớn hơn 0.'
-      setConfirmTransferError(msg)
-      notify.warning('Số tiền chưa hợp lệ', msg)
-      return
-    }
-
-    const targetId = confirmTransferTarget.id
-    const roundedAmount = Math.round(parsed)
-    void notify
-      .promise(
-        confirmTransferMutation.mutateAsync({
-          id: targetId,
-          data: { amount: roundedAmount },
-        }),
-        {
-          loading: 'Đang xác nhận nhận tiền chuyển khoản...',
-          success: 'Đã ghi nhận giao dịch chuyển khoản VietQR',
-          error: function (err) {
-            return safeErrorMessage(
-              err,
-              'adminPayments',
-              'Không thể xác nhận giao dịch chuyển khoản.',
-            )
-          },
-        },
-        { id: `admin-confirm-transfer-${targetId}` },
-      )
-      .then(function () {
-        closeConfirmTransferModal()
         void queryClient.invalidateQueries({ queryKey: getListPaymentTransactionsQueryKey() })
       })
       .catch(function () {
@@ -890,24 +815,8 @@ export default function AdminPayments() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <span className={badgeClass(vietQrStatus.tone)}>{vietQrStatus.label}</span>
-                        {vietQrSandbox && (
-                          <span
-                            className={badgeClass('warning')}
-                            title="Admin có thể giả lập nhận tiền mà không cần giao dịch ngân hàng thật"
-                          >
-                            Chế độ sandbox
-                          </span>
-                        )}
-                      </div>
+                      <span className={badgeClass(vietQrStatus.tone)}>{vietQrStatus.label}</span>
                     </div>
-                    {vietQrSandbox && (
-                      <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-                        Cổng VietQR đang chạy sandbox: admin có thể đánh dấu đơn đã thanh toán mà
-                        không có tiền về tài khoản. Tắt sandbox trước khi nhận tiền thật.
-                      </p>
-                    )}
 
                     <div className="flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/5">
                       <div>
@@ -1342,22 +1251,6 @@ export default function AdminPayments() {
                               </td>
                               <td className="py-3.5 text-right align-top whitespace-nowrap">
                                 <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                  {vietQrSandbox &&
-                                    (tx.status === 'PENDING' || tx.status === 'UNDERPAID') && (
-                                      <button
-                                        type="button"
-                                        onClick={function () {
-                                          openConfirmTransferModal(tx)
-                                        }}
-                                        className={cn(
-                                          successButtonClass(),
-                                          'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold',
-                                        )}
-                                      >
-                                        <CheckCircle size={15} weight="bold" />
-                                        <span>Giả lập nhận tiền</span>
-                                      </button>
-                                    )}
                                   {tx.refundStatus === 'PENDING' && (
                                     <button
                                       type="button"
@@ -1621,97 +1514,6 @@ export default function AdminPayments() {
             handleRejectWithdrawal(withdrawalAction.withdrawal.id)
           }}
         />
-      )}
-
-      {/* Modal giả lập nhận tiền chuyển khoản VietQR (chỉ chạy được ở chế độ sandbox) */}
-      {confirmTransferTarget !== null && (
-        <Modal
-          title="Giả lập nhận tiền chuyển khoản (sandbox)"
-          onClose={closeConfirmTransferModal}
-          closeOnBackdrop={confirmTransferMutation.isPending === false}
-        >
-          <form onSubmit={handleConfirmTransfer} className="mt-4 space-y-4">
-            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-              Cổng VietQR đang ở chế độ sandbox: thao tác này ghi nhận tiền đã về mà không có giao
-              dịch ngân hàng thật. Chỉ dùng để thử nghiệm, đơn sẽ chuyển sang Đã thanh toán.
-            </p>
-            <div className="rounded-2xl border border-sky-200/80 bg-sky-50/70 p-3.5 text-xs dark:border-sky-500/25 dark:bg-sky-500/10">
-              <p className="font-bold text-sky-900 dark:text-sky-200">
-                Mã giao dịch: <span className="font-mono">{confirmTransferTarget.txnRef}</span>
-              </p>
-              <p className="mt-1 font-extrabold text-sky-800 tabular-nums dark:text-sky-300">
-                Số tiền cần thanh toán: {formatVnd(confirmTransferTarget.amount ?? 0)}
-              </p>
-              {(confirmTransferTarget.receivedAmount ?? 0) > 0 && (
-                <p className="mt-1 text-sky-800 tabular-nums dark:text-sky-300">
-                  Đã nhận: {formatVnd(confirmTransferTarget.receivedAmount ?? 0)} · Còn thiếu:{' '}
-                  {formatVnd(
-                    Math.max(
-                      0,
-                      (confirmTransferTarget.amount ?? 0) -
-                        (confirmTransferTarget.receivedAmount ?? 0),
-                    ),
-                  )}
-                </p>
-              )}
-              {confirmTransferTarget.buyerEmail !== undefined &&
-                confirmTransferTarget.buyerEmail !== '' && (
-                  <p className="mt-1 text-sky-800/90 dark:text-sky-300/90">
-                    Người mua: {confirmTransferTarget.buyerEmail}
-                  </p>
-                )}
-            </div>
-
-            <div>
-              <label htmlFor="confirm-transfer-amount-input" className={LABEL_CLASS}>
-                Số tiền thực nhận (VNĐ)
-              </label>
-              <input
-                id="confirm-transfer-amount-input"
-                type="text"
-                inputMode="numeric"
-                value={confirmTransferAmount}
-                onChange={function (event) {
-                  setConfirmTransferAmount(formatMoneyInput(event.target.value))
-                  if (confirmTransferError !== null) {
-                    setConfirmTransferError(null)
-                  }
-                }}
-                className={cn(INPUT_CLASS, 'tabular-nums')}
-              />
-              {confirmTransferError !== null && (
-                <p
-                  role="alert"
-                  className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
-                >
-                  {confirmTransferError}
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={closeConfirmTransferModal}
-                disabled={confirmTransferMutation.isPending}
-                className={secondaryButtonClass()}
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={confirmTransferMutation.isPending}
-                className={cn(
-                  successButtonClass(),
-                  'inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50',
-                )}
-              >
-                <CheckCircle size={16} weight="bold" />
-                <span>Giả lập đã nhận tiền</span>
-              </button>
-            </div>
-          </form>
-        </Modal>
       )}
 
       {/* Modal xác nhận hoàn tiền */}

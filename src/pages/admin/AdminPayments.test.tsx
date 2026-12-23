@@ -25,7 +25,6 @@ vi.mock('@generated/endpoints/admin-payments/admin-payments', () => ({
   useListPaymentGateways: vi.fn(),
   useUpdatePaymentGateway: vi.fn(),
   useListPaymentTransactions: vi.fn(),
-  useConfirmPaymentTransfer: vi.fn(),
   useMarkTransactionRefunded: vi.fn(),
   useListAdminWithdrawals: vi.fn(),
   useApproveWithdrawal: vi.fn(),
@@ -92,7 +91,6 @@ vi.mock('@/lib/notifications', () => ({
 
 import {
   useApproveWithdrawal,
-  useConfirmPaymentTransfer,
   useListAdminWithdrawals,
   useListPaymentGateways,
   useListPaymentTransactions,
@@ -264,7 +262,6 @@ function renderPage(path = '/admin/payments') {
 describe('AdminPayments', () => {
   const updateGatewayMutateAsync = vi.fn()
   const lookupAccountMutateAsync = vi.fn()
-  const confirmTransferMutateAsync = vi.fn()
   const markRefundedMutateAsync = vi.fn()
   const approveWithdrawalMutateAsync = vi.fn()
   const rejectWithdrawalMutateAsync = vi.fn()
@@ -282,14 +279,6 @@ describe('AdminPayments', () => {
         bankCode: 'MB',
         accountNumber: '9999888877',
         accountName: 'CONG TY CP NET',
-      },
-    })
-    confirmTransferMutateAsync.mockResolvedValue({
-      status: 200,
-      data: {
-        ...MOCK_TRANSACTIONS[2],
-        status: 'SUCCESS',
-        receivedAmount: 500000,
       },
     })
     markRefundedMutateAsync.mockResolvedValue({
@@ -361,11 +350,6 @@ describe('AdminPayments', () => {
       error: null,
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useListPaymentTransactions>)
-
-    vi.mocked(useConfirmPaymentTransfer).mockReturnValue({
-      mutateAsync: confirmTransferMutateAsync,
-      isPending: false,
-    } as unknown as ReturnType<typeof useConfirmPaymentTransfer>)
 
     vi.mocked(useMarkTransactionRefunded).mockReturnValue({
       mutateAsync: markRefundedMutateAsync,
@@ -457,7 +441,7 @@ describe('AdminPayments', () => {
     })
   })
 
-  it('hiển thị danh sách giao dịch, hỗ trợ Admin xác nhận nhận tiền VietQR và đánh dấu hoàn tiền', async function () {
+  it('hiển thị danh sách giao dịch, hỗ trợ đánh dấu hoàn tiền và không có nút giả lập nhận tiền', async function () {
     renderPage()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
@@ -508,30 +492,8 @@ describe('AdminPayments', () => {
       },
     })
 
-    const confirmTransferBtns = screen.getAllByRole('button', { name: 'Giả lập nhận tiền' })
-    expect(confirmTransferBtns.length).toBeGreaterThan(0)
-    fireEvent.click(confirmTransferBtns[0])
-
-    expect(
-      screen.getByRole('heading', { name: 'Giả lập nhận tiền chuyển khoản (sandbox)' }),
-    ).toBeTruthy()
-    expect(screen.queryByText(/Chọn nhanh kịch bản đối soát \/ giả lập/i)).toBeNull()
-    expect(screen.queryByRole('button', { name: /Giả lập chuyển thiếu 50%/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Nhận đủ 100%/i })).toBeNull()
-
-    const amountInput = screen.getByLabelText('Số tiền thực nhận (VNĐ)') as HTMLInputElement
-    expect(amountInput.value).toBe('500.000')
-    fireEvent.change(amountInput, { target: { value: '250000' } })
-    expect(amountInput.value).toBe('250.000')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Giả lập đã nhận tiền' }))
-
-    await waitFor(function () {
-      expect(confirmTransferMutateAsync).toHaveBeenCalledWith({
-        id: 'tx-3',
-        data: { amount: 250000 },
-      })
-    })
+    expect(screen.queryByRole('button', { name: 'Giả lập nhận tiền' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xác nhận nhận tiền' })).toBeNull()
   })
 
   it('hiển thị danh sách yêu cầu rút tiền của Shop và hỗ trợ Duyệt đã chuyển khoản hoặc Từ chối', async function () {
@@ -594,30 +556,12 @@ describe('AdminPayments', () => {
     expect(screen.getAllByText('Atelier Saigon').length).toBeGreaterThan(0)
   })
 
-  it('hiện nhãn sandbox và nút giả lập khi cổng VietQR đang ở chế độ sandbox', function () {
+  it('không hiện nhãn sandbox và nút giả lập kể cả khi cổng VietQR còn sandboxMode', function () {
     renderPage()
 
-    expect(screen.getByText('Chế độ sandbox')).toBeTruthy()
+    expect(screen.queryByText('Chế độ sandbox')).toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
-    expect(screen.getAllByRole('button', { name: 'Giả lập nhận tiền' }).length).toBeGreaterThan(0)
-  })
-
-  it('ẩn nút giả lập nhận tiền khi sandbox đã tắt', function () {
-    vi.mocked(useListPaymentGateways).mockReturnValue({
-      data: {
-        status: 200,
-        data: [MOCK_GATEWAYS[0], { ...MOCK_GATEWAYS[1], sandboxMode: false }],
-      },
-      isLoading: false,
-      isError: false,
-      error: null,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useListPaymentGateways>)
-
-    renderPage('/admin/payments?tab=transactions')
-
-    expect(screen.queryByText('Chế độ sandbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Giả lập nhận tiền' })).toBeNull()
   })
 
@@ -635,70 +579,6 @@ describe('AdminPayments', () => {
       expect(useListPaymentTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({ q: 'NET261126' }),
       )
-    })
-  })
-
-  it('cho phép Admin xác nhận phần tiền còn thiếu cho giao dịch UNDERPAID với số tiền gợi ý bằng phần còn lại', async function () {
-    vi.mocked(useListPaymentTransactions).mockReturnValue({
-      data: {
-        status: 200,
-        data: {
-          items: [
-            {
-              id: 'tx-underpaid',
-              buyerId: 'buyer-4',
-              buyerEmail: 'thieu@net.vn',
-              provider: 'VIETQR',
-              txnRef: 'NET261126THIEU',
-              amount: 500000,
-              receivedAmount: 200000,
-              status: 'UNDERPAID',
-              bankCode: 'MB',
-              accountNumber: '0977930202',
-              refundStatus: 'PENDING',
-              refundAmount: 200000,
-              refundReason: 'Khách chuyển thiếu tiền (200000/500000₫)',
-              orders: [
-                {
-                  orderId: 'ord-4',
-                  orderCode: 'DH-104',
-                  shopName: 'Atelier Saigon',
-                  total: 500000,
-                  orderStatus: 'AWAITING_PAYMENT',
-                  paymentStatus: 'UNPAID',
-                },
-              ],
-              createdAt: '2026-11-26T09:40:00Z',
-            },
-          ],
-          total: 1,
-          page: 0,
-          size: 15,
-        },
-      },
-      isLoading: false,
-      isError: false,
-      error: null,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useListPaymentTransactions>)
-
-    renderPage()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
-
-    const confirmBtn = screen.getByRole('button', { name: 'Giả lập nhận tiền' })
-    fireEvent.click(confirmBtn)
-
-    const amountInput = screen.getByLabelText('Số tiền thực nhận (VNĐ)') as HTMLInputElement
-    expect(amountInput.value).toBe('300.000')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Giả lập đã nhận tiền' }))
-
-    await waitFor(function () {
-      expect(confirmTransferMutateAsync).toHaveBeenCalledWith({
-        id: 'tx-underpaid',
-        data: { amount: 300000 },
-      })
     })
   })
 })
