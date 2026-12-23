@@ -13,6 +13,7 @@ import type { CartItemResponse } from '@generated/model/cartItemResponse'
 import type { CheckoutPreviewResponse } from '@generated/model/checkoutPreviewResponse'
 import type { OrderResponse } from '@generated/model/orderResponse'
 import type { PaymentMethodsResponse } from '@generated/model/paymentMethodsResponse'
+import type { PublicAdminVoucherResponse } from '@generated/model/publicAdminVoucherResponse'
 import type { PublicShopVoucherResponse } from '@generated/model/publicShopVoucherResponse'
 import type { ShopCheckoutPreview } from '@generated/model/shopCheckoutPreview'
 
@@ -21,6 +22,7 @@ const {
   mockUseList1,
   mockUseListPaymentMethods,
   mockUseListPublicShopVouchers,
+  mockUseListPublicAdminVouchers,
   mockUseCheckoutPreview,
   mockNotifySuccess,
   mockNotifyWarning,
@@ -39,6 +41,7 @@ const {
   mockUseList1: vi.fn(),
   mockUseListPaymentMethods: vi.fn(),
   mockUseListPublicShopVouchers: vi.fn(),
+  mockUseListPublicAdminVouchers: vi.fn(),
   mockUseCheckoutPreview: vi.fn(),
   mockNotifySuccess: vi.fn(),
   mockNotifyWarning: vi.fn(),
@@ -88,6 +91,10 @@ vi.mock('@generated/endpoints/public-payments/public-payments', () => ({
 
 vi.mock('@generated/endpoints/shop-vouchers/shop-vouchers', () => ({
   useListPublicShopVouchers: mockUseListPublicShopVouchers,
+}))
+
+vi.mock('@generated/endpoints/platform-vouchers/platform-vouchers', () => ({
+  useListPublicAdminVouchers: mockUseListPublicAdminVouchers,
 }))
 
 function defaultPaymentMethods(
@@ -247,6 +254,28 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   })
+  mockUseListPublicAdminVouchers.mockReset()
+  mockUseListPublicAdminVouchers.mockReturnValue({
+    data: {
+      status: 200,
+      data: [
+        {
+          id: 'adm-1',
+          code: 'SALE10',
+          name: 'Sàn giảm 10%',
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          maxDiscountAmount: 100000,
+          minOrderSubtotal: 100000,
+          usageLimit: null,
+          usedCount: 0,
+          status: 'ONGOING',
+        } satisfies PublicAdminVoucherResponse,
+      ],
+    },
+    isLoading: false,
+    isError: false,
+  })
   mockUseCheckoutPreview.mockReset()
   mockPreview(previewOf([shopQuote('shop-a', 748000, 0, 0)]))
   state.isLoggedIn = true
@@ -283,7 +312,7 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
     expect(screen.getByText('Nhà riêng')).toBeTruthy()
     expect(screen.getByText('Mặc định')).toBeTruthy()
     expect(screen.getByText('123 Lê Lợi, P. Bến Nghé, Q.1, TP.HCM')).toBeTruthy()
-    expect(mockUseCheckoutPreview).toHaveBeenCalledWith([], true, {})
+    expect(mockUseCheckoutPreview).toHaveBeenCalledWith([], true, {}, {})
     // Server báo đơn shop A được freeship: dòng phí của shop, thẻ vận chuyển, bảng tổng
     expect(screen.getAllByText('Miễn phí')).toHaveLength(3)
     expect(screen.getAllByText('748.000 ₫')).toHaveLength(2)
@@ -296,7 +325,7 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
     expect(screen.getByText('Sản Phẩm Đặt Mua (1)')).toBeTruthy()
     expect(screen.getByText('Quần Jeans')).toBeTruthy()
     expect(screen.queryByText('Áo Sơ Mi Lụa')).toBeNull()
-    expect(mockUseCheckoutPreview).toHaveBeenCalledWith(['v-2'], true, {})
+    expect(mockUseCheckoutPreview).toHaveBeenCalledWith(['v-2'], true, {}, {})
     // Phí 30.000 ở dòng shop, thẻ vận chuyển, bảng tổng; tổng 380.000 theo server
     expect(screen.getAllByText('30.000 ₫')).toHaveLength(3)
     expect(screen.getByText('380.000 ₫')).toBeTruthy()
@@ -507,15 +536,15 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
     renderCheckout()
 
     expect(screen.getByText('Voucher của Shop')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: /Chọn hoặc nhập mã/i }))
+    await user.click(
+      screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })[0] as HTMLElement,
+    )
 
     const input = screen.getByPlaceholderText(/Nhập mã giảm giá của Shop/i)
     await user.type(input, 'summer50k')
     await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
-    expect(mockUseCheckoutPreview).toHaveBeenLastCalledWith([], true, {
-      'shop-a': 'SUMMER50K',
-    })
+    expect(mockUseCheckoutPreview).toHaveBeenLastCalledWith([], true, { 'shop-a': 'SUMMER50K' }, {})
   })
 
   it('khi preview trả về discountAmount = 50000 thì hiển thị -50.000 ₫ ở dòng Shop và bảng Chi tiết thanh toán, bấm Đặt hàng gửi kèm shopVouchers', async () => {
@@ -555,7 +584,9 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
     const user = userEvent.setup()
     renderCheckout()
 
-    await user.click(screen.getByRole('button', { name: /Chọn hoặc nhập mã/i }))
+    await user.click(
+      screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })[0] as HTMLElement,
+    )
     await user.click(screen.getByRole('button', { name: /Dùng mã SUMMER50K/i }))
 
     expect(screen.getByText('Voucher giảm giá từ Shop:')).toBeTruthy()
@@ -575,5 +606,144 @@ describe('Checkout — đặt hàng COD (DOM)', () => {
         'shop-a': 'SUMMER50K',
       },
     })
+  })
+
+  it('chọn voucher sàn ở một shop gửi adminVouchers vào preview', async () => {
+    const user = userEvent.setup()
+    renderCheckout()
+
+    expect(screen.getByText('Voucher sàn')).toBeTruthy()
+    const buttons = screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })
+    await user.click(buttons[1] as HTMLElement)
+    await user.click(screen.getByRole('button', { name: /Dùng mã SALE10/i }))
+
+    expect(mockUseCheckoutPreview).toHaveBeenLastCalledWith([], true, {}, { 'shop-a': 'SALE10' })
+  })
+
+  it('hiển thị dòng "Voucher sàn" và tổng giảm sàn', () => {
+    mockPreview({
+      shops: [
+        {
+          ...shopQuote('shop-a', 748000, 0, 0),
+          adminVoucherCode: 'SALE10',
+          adminDiscountAmount: 45000,
+          total: 703000,
+        },
+      ],
+      subtotal: 748000,
+      shippingFee: 0,
+      adminDiscountAmount: 45000,
+      total: 703000,
+    })
+    renderCheckout()
+
+    expect(screen.getByText('Voucher sàn:')).toBeTruthy()
+    expect(screen.getAllByText('-45.000 ₫')).toHaveLength(2)
+  })
+
+  it('voucher sàn đang lỗi: chặn đặt hàng và nhắc đổi hoặc gỡ mã; gỡ mã xong thì đặt được', async () => {
+    mockUseCheckoutPreview.mockImplementation(
+      (
+        _variantIds: string[],
+        _enabled: boolean,
+        _shopVouchers?: Record<string, string>,
+        adminVouchers?: Record<string, string>,
+      ) => {
+        if (adminVouchers?.['shop-a'] === 'SALE10') {
+          return {
+            preview: previewOf([
+              {
+                ...shopQuote('shop-a', 748000, 0, 0),
+                adminVoucherError: 'Mã đã được dùng cho đơn khác',
+              },
+            ]),
+            isLoading: false,
+            isError: false,
+          }
+        }
+        return {
+          preview: previewOf([shopQuote('shop-a', 748000, 0, 0)]),
+          isLoading: false,
+          isError: false,
+        }
+      },
+    )
+    checkoutMutate.mockImplementation((_variables, options) => {
+      options?.onSuccess()
+    })
+    const user = userEvent.setup()
+    renderCheckout()
+
+    const buttons = screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })
+    await user.click(buttons[1] as HTMLElement)
+    await user.click(screen.getByRole('button', { name: /Dùng mã SALE10/i }))
+
+    expect(screen.getByText('Mã đã được dùng cho đơn khác')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    expect(checkoutMutate).not.toHaveBeenCalled()
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Có mã giảm giá không áp dụng được',
+      expect.stringContaining('Vui lòng đổi hoặc gỡ mã đang báo lỗi'),
+    )
+
+    await user.click(screen.getByRole('button', { name: /Gỡ voucher sàn của/i }))
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    expect(checkoutMutate).toHaveBeenCalledTimes(1)
+    const payload = checkoutMutate.mock.calls[0]?.[0]?.data
+    expect(payload?.adminVouchers).toBeUndefined()
+  })
+
+  it('mã giảm giá của shop đang lỗi: chặn đặt hàng thay vì âm thầm bỏ mã', async () => {
+    mockUseCheckoutPreview.mockImplementation(
+      (_variantIds: string[], _enabled: boolean, shopVouchers?: Record<string, string>) => {
+        if (shopVouchers?.['shop-a'] === 'SUMMER50K') {
+          return {
+            preview: previewOf([
+              {
+                ...shopQuote('shop-a', 748000, 0, 0),
+                voucherError: 'Mã giảm giá đã hết lượt sử dụng',
+              },
+            ]),
+            isLoading: false,
+            isError: false,
+          }
+        }
+        return {
+          preview: previewOf([shopQuote('shop-a', 748000, 0, 0)]),
+          isLoading: false,
+          isError: false,
+        }
+      },
+    )
+    const user = userEvent.setup()
+    renderCheckout()
+
+    await user.click(
+      screen.getAllByRole('button', { name: /Chọn hoặc nhập mã/i })[0] as HTMLElement,
+    )
+    await user.click(screen.getByRole('button', { name: /Dùng mã SUMMER50K/i }))
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    expect(checkoutMutate).not.toHaveBeenCalled()
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      'Có mã giảm giá không áp dụng được',
+      expect.stringContaining('Vui lòng đổi hoặc gỡ mã đang báo lỗi'),
+    )
+  })
+
+  it('không gửi adminVouchers khi không chọn mã', async () => {
+    checkoutMutate.mockImplementation((_variables, options) => {
+      options?.onSuccess()
+    })
+    const user = userEvent.setup()
+    renderCheckout()
+
+    await user.click(screen.getByRole('button', { name: 'Đặt Hàng (COD)' }))
+
+    const payload = checkoutMutate.mock.calls[0]?.[0]?.data
+    expect(payload?.adminVouchers).toBeUndefined()
   })
 })
