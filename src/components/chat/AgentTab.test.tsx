@@ -712,7 +712,7 @@ describe('AgentTab — tab trợ lý trong ChatDock', () => {
 
     expect(screen.queryByRole('button', { name: 'Đoạn chat mới' })).toBeNull()
     expect(screen.queryByText('Đăng nhập để lưu lại lịch sử tư vấn.')).toBeNull()
-    expect(screen.getByText(/Trợ lý DHMQ · Gợi ý phối đồ/)).toBeTruthy()
+    expect(screen.getByText(/Trợ lý Nét · Gợi ý phối đồ/)).toBeTruthy()
   })
 
   describe('đính kèm ảnh', function () {

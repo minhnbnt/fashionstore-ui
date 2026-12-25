@@ -12,7 +12,7 @@ describe('sellerStatusMeta', () => {
     expect(sellerStatusMeta('HIDDEN').label).toBe('Đã ẩn')
     expect(sellerStatusMeta('BANNED').label).toBe('Bị gỡ')
     expect(sellerStatusMeta('DELETED').label).toBe('Đã xóa')
-    expect(sellerStatusMeta('DELIVERED').label).toBe('Đã giao (Đã thu COD)')
+    expect(sellerStatusMeta('DELIVERED').label).toBe('Đã giao hàng')
   })
 
   it('status khong biet tra ve label goc, null tra ve Khong ro', () => {

@@ -3,9 +3,10 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { takeData } from '@/lib/api/apiAdapters'
 
+import type { CheckoutPreviewRequest } from '@generated/model/checkoutPreviewRequest'
 import type { CheckoutPreviewResponse } from '@generated/model/checkoutPreviewResponse'
 
-function normalizeShopVouchers(raw?: Record<string, string>): Record<string, string> | undefined {
+function normalizeVoucherMap(raw?: Record<string, string>): Record<string, string> | undefined {
   if (raw === undefined) {
     return undefined
   }
@@ -34,16 +35,28 @@ export function useCheckoutPreview(
   variantIds: string[],
   enabled: boolean,
   shopVouchers?: Record<string, string>,
+  adminVouchers?: Record<string, string>,
 ) {
-  const normalizedVouchers = normalizeShopVouchers(shopVouchers)
+  const normalizedVouchers = normalizeVoucherMap(shopVouchers)
+  const normalizedAdminVouchers = normalizeVoucherMap(adminVouchers)
   const query = useQuery(
     queryOptions({
-      queryKey: [...getViewQueryKey(), 'checkout-preview', variantIds, normalizedVouchers ?? {}],
+      queryKey: [
+        ...getViewQueryKey(),
+        'checkout-preview',
+        variantIds,
+        normalizedVouchers ?? {},
+        normalizedAdminVouchers ?? {},
+      ],
       queryFn: function ({ signal }) {
+        const request: CheckoutPreviewRequest = { variantIds }
         if (normalizedVouchers !== undefined) {
-          return previewCheckout({ variantIds, shopVouchers: normalizedVouchers }, { signal })
+          request.shopVouchers = normalizedVouchers
         }
-        return previewCheckout({ variantIds }, { signal })
+        if (normalizedAdminVouchers !== undefined) {
+          request.adminVouchers = normalizedAdminVouchers
+        }
+        return previewCheckout(request, { signal })
       },
       enabled,
     }),

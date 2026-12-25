@@ -25,6 +25,7 @@ import {
   AdminShops,
   AdminUserDetail,
   AdminUsers,
+  AdminVouchers,
   AuthCallback,
   Cart,
   Checkout,
@@ -268,6 +269,14 @@ export default function App() {
               element={
                 <RequireRole requiredRole="admin">
                   <AdminPayments />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/admin/vouchers"
+              element={
+                <RequireRole requiredRole="admin">
+                  <AdminVouchers />
                 </RequireRole>
               }
             />

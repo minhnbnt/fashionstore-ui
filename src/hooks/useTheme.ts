@@ -2,8 +2,8 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 import type { Theme } from '@/types/ui'
 
-const STORAGE_KEY = 'dhmq:theme'
-const LEGACY_STORAGE_KEY = 'net:theme'
+const STORAGE_KEY = 'net:theme'
+const LEGACY_STORAGE_KEY = 'dhmq:theme'
 
 const listeners = new Set<() => void>()
 

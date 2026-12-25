@@ -741,7 +741,7 @@ export function SellerDecorationTab({ shopId, shopName, shopSlug = '' }: SellerD
                 <span className="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-white/20" />
                 <span className="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-white/20" />
                 <span className="ml-2 min-w-0 flex-1 truncate rounded-full bg-white px-3 py-0.5 text-[11px] text-zinc-500 dark:bg-[#11182a] dark:text-zinc-400">
-                  dhmq.vn/shops/{shopSlug}
+                  net.vn/shops/{shopSlug}
                 </span>
               </div>
               <div className="max-h-[620px] overflow-y-auto p-4">{preview}</div>

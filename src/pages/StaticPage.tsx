@@ -17,7 +17,7 @@ function useDocumentMeta(title: string | null, description: string | null) {
         return
       }
       const previousTitle = document.title
-      document.title = `${title} · DHMQ`
+      document.title = `${title} · Nét`
 
       let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
       let created = false

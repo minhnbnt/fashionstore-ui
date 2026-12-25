@@ -111,7 +111,7 @@ export default function CancelOrderDialog({ order, onClose, onDone }: Props) {
 
         <div>
           <label htmlFor="cancel-note" className={LABEL_CLASS}>
-            Ghi chú gửi người mua và shop
+            Ghi chú hủy đơn (lưu vào lịch sử đơn)
           </label>
           {selected !== undefined && selected.templates.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5">
@@ -153,6 +153,17 @@ export default function CancelOrderDialog({ order, onClose, onDone }: Props) {
             </span>
           </div>
         </div>
+
+        {order.paymentStatus === 'PAID' && (
+          <p
+            role="note"
+            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+          >
+            Người mua đã thanh toán đơn này. Sau khi hủy, đơn chuyển sang Chờ hoàn tiền: sàn phải
+            hoàn {formatVnd(order.total ?? 0)} cho người mua rồi đánh dấu đã hoàn ở Thanh toán →
+            Giao dịch &amp; Hoàn tiền.
+          </p>
+        )}
 
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
           Đơn chuyển sang Đã hủy, ghi nhận người hủy là Quản trị sàn. Nếu shop đã xác nhận, hàng

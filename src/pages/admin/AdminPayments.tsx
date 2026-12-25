@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import {
   getListAdminWithdrawalsQueryKey,
@@ -33,6 +34,7 @@ import AdminBuyerWithdrawalsTab from '@/components/admin/payments/AdminBuyerWith
 import AdminRefundRequestsTab from '@/components/admin/payments/AdminRefundRequestsTab'
 import Pagination from '@/components/search/Pagination'
 import BankSearchSelector from '@/components/seller/BankSearchSelector'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton'
 import StatePanel from '@/components/ui/StatePanel'
@@ -68,7 +70,51 @@ import type { UpdatePaymentGatewayRequest } from '@generated/model/updatePayment
 
 const PAGE_SIZE = 15
 
+const SEARCH_DEBOUNCE_MS = 400
+
 type MainTabKey = 'GATEWAYS' | 'TRANSACTIONS' | 'WITHDRAWALS' | 'BUYER_WITHDRAWALS'
+
+/** Tab nằm trên URL (?tab=transactions) để tải lại trang hoặc gửi link vẫn mở đúng tab. */
+function tabFromParam(value: string | null): MainTabKey {
+  if (value === 'transactions') {
+    return 'TRANSACTIONS'
+  }
+  if (value === 'withdrawals') {
+    return 'WITHDRAWALS'
+  }
+  if (value === 'buyer-withdrawals') {
+    return 'BUYER_WITHDRAWALS'
+  }
+  return 'GATEWAYS'
+}
+
+interface WithdrawalAction {
+  kind: 'approve' | 'reject'
+  withdrawal: AdminWithdrawalResponse
+}
+
+function withdrawalConfirmDescription(action: WithdrawalAction): string {
+  const wd = action.withdrawal
+  const target =
+    formatVnd(wd.amount ?? 0) +
+    ' cho shop "' +
+    (wd.shopName ?? '—') +
+    '" về tài khoản ' +
+    (wd.bankAccount ?? '—') +
+    ' (' +
+    (wd.bankName ?? '—') +
+    ' · ' +
+    (wd.bankHolder ?? '—') +
+    ')'
+  if (action.kind === 'approve') {
+    return (
+      'Chỉ duyệt sau khi đã chuyển khoản thật ' +
+      target +
+      '. Lệnh chuyển sang Đã chuyển khoản và không hoàn tác được.'
+    )
+  }
+  return 'Từ chối lệnh rút ' + target + '? Số tiền được trả lại vào số dư khả dụng của shop.'
+}
 
 const MAIN_TABS: { key: MainTabKey; label: string }[] = [
   { key: 'GATEWAYS', label: 'Cổng thanh toán' },
@@ -236,7 +282,31 @@ function GatewaysSkeleton() {
 
 export default function AdminPayments() {
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState<MainTabKey>('GATEWAYS')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = tabFromParam(searchParams.get('tab'))
+
+  function updateParam(key: string, value: string | null) {
+    setSearchParams(
+      function (prev) {
+        const next = new URLSearchParams(prev)
+        if (value === null) {
+          next.delete(key)
+        } else {
+          next.set(key, value)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function setActiveTab(tab: MainTabKey) {
+    if (tab === 'GATEWAYS') {
+      updateParam('tab', null)
+      return
+    }
+    updateParam('tab', tab.toLowerCase())
+  }
 
   // Tab 1: Gateways
   const gatewaysQuery = useListPaymentGateways()
@@ -383,9 +453,33 @@ export default function AdminPayments() {
   // Tab 2: Refund Queue & VietQR Transactions
   const [txSubTab, setTxSubTab] = useState<TxSubTabKey>('REFUND_QUEUE')
   const [txStatusFilter, setTxStatusFilter] = useState<TxStatusFilter>('ALL')
-  const [onlyPendingRefund, setOnlyPendingRefund] = useState(false)
+  const [txSearchInput, setTxSearchInput] = useState('')
   const [txSearchQuery, setTxSearchQuery] = useState('')
   const [txPage, setTxPage] = useState(0)
+
+  // Chỉ gọi API khi admin ngừng gõ, không bắn request theo từng phím.
+  useEffect(
+    function () {
+      const timer = window.setTimeout(function () {
+        setTxSearchQuery(txSearchInput)
+      }, SEARCH_DEBOUNCE_MS)
+      return function () {
+        window.clearTimeout(timer)
+      }
+    },
+    [txSearchInput],
+  )
+
+  // Bộ lọc "chờ hoàn tiền" cũng nằm trên URL (?refund=pending) như master cũ.
+  const onlyPendingRefund = searchParams.get('refund') === 'pending'
+
+  function setOnlyPendingRefund(on: boolean) {
+    if (on) {
+      updateParam('refund', 'pending')
+      return
+    }
+    updateParam('refund', null)
+  }
 
   const txParams: ListPaymentTransactionsParams = {
     page: txPage,
@@ -432,6 +526,9 @@ export default function AdminPayments() {
   const withdrawalsQuery = useListAdminWithdrawals(withdrawalParams)
   const approveWithdrawalMutation = useApproveWithdrawal()
   const rejectWithdrawalMutation = useRejectWithdrawal()
+  const [withdrawalAction, setWithdrawalAction] = useState<WithdrawalAction | null>(null)
+  const withdrawalActionPending =
+    approveWithdrawalMutation.isPending || rejectWithdrawalMutation.isPending
 
   let withdrawals: AdminWithdrawalResponse[] = []
   let withdrawalTotal = 0
@@ -463,6 +560,7 @@ export default function AdminPayments() {
         { id: `admin-approve-withdrawal-${withdrawalId}` },
       )
       .then(function () {
+        setWithdrawalAction(null)
         void queryClient.invalidateQueries({ queryKey: getListAdminWithdrawalsQueryKey() })
       })
       .catch(function () {
@@ -487,6 +585,7 @@ export default function AdminPayments() {
         { id: `admin-reject-withdrawal-${withdrawalId}` },
       )
       .then(function () {
+        setWithdrawalAction(null)
         void queryClient.invalidateQueries({ queryKey: getListAdminWithdrawalsQueryKey() })
       })
       .catch(function () {
@@ -970,9 +1069,9 @@ export default function AdminPayments() {
                       <input
                         type="search"
                         aria-label="Tìm kiếm giao dịch"
-                        value={txSearchQuery}
+                        value={txSearchInput}
                         onChange={function (event) {
-                          setTxSearchQuery(event.target.value)
+                          setTxSearchInput(event.target.value)
                           setTxPage(0)
                         }}
                         placeholder="Tìm mã GD (txnRef) hoặc mã đơn..."
@@ -1330,7 +1429,7 @@ export default function AdminPayments() {
                                         rejectWithdrawalMutation.isPending
                                       }
                                       onClick={function () {
-                                        handleApproveWithdrawal(wd.id)
+                                        setWithdrawalAction({ kind: 'approve', withdrawal: wd })
                                       }}
                                       className={cn(successButtonClass(), 'px-3.5 py-1.5 text-xs')}
                                     >
@@ -1344,7 +1443,7 @@ export default function AdminPayments() {
                                         rejectWithdrawalMutation.isPending
                                       }
                                       onClick={function () {
-                                        handleRejectWithdrawal(wd.id)
+                                        setWithdrawalAction({ kind: 'reject', withdrawal: wd })
                                       }}
                                       className={cn(dangerButtonClass(), 'px-3.5 py-1.5 text-xs')}
                                     >
@@ -1382,6 +1481,39 @@ export default function AdminPayments() {
         {/* TAB 4: BUYER WITHDRAWALS */}
         {activeTab === 'BUYER_WITHDRAWALS' && <AdminBuyerWithdrawalsTab />}
       </div>
+
+      {/* Xác nhận duyệt / từ chối lệnh rút tiền: tiền thật, không cho bấm 1 phát là xong */}
+      {withdrawalAction !== null && withdrawalAction.kind === 'approve' && (
+        <ConfirmDialog
+          open
+          title="Duyệt lệnh rút tiền"
+          description={withdrawalConfirmDescription(withdrawalAction)}
+          confirmLabel="Đã chuyển khoản, duyệt lệnh"
+          isPending={withdrawalActionPending}
+          onCancel={function () {
+            setWithdrawalAction(null)
+          }}
+          onConfirm={function () {
+            handleApproveWithdrawal(withdrawalAction.withdrawal.id)
+          }}
+        />
+      )}
+      {withdrawalAction !== null && withdrawalAction.kind === 'reject' && (
+        <ConfirmDialog
+          open
+          variant="danger"
+          title="Từ chối lệnh rút tiền"
+          description={withdrawalConfirmDescription(withdrawalAction)}
+          confirmLabel="Từ chối lệnh rút"
+          isPending={withdrawalActionPending}
+          onCancel={function () {
+            setWithdrawalAction(null)
+          }}
+          onConfirm={function () {
+            handleRejectWithdrawal(withdrawalAction.withdrawal.id)
+          }}
+        />
+      )}
     </AdminShell>
   )
 }

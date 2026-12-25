@@ -46,7 +46,7 @@ function handleImageError(event: React.SyntheticEvent<HTMLImageElement>) {
 }
 
 export function LogoStrip() {
-  const logos = ['DHMQ Atelier', 'LifeWear Studio', 'Active Urban', 'Local Brand VN', 'Linen House']
+  const logos = ['Nét Atelier', 'LifeWear Studio', 'Active Urban', 'Local Brand VN', 'Linen House']
   return (
     <section className="border-y border-sky-100 bg-white/60 dark:border-white/10 dark:bg-white/5">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-center gap-x-10 gap-y-2 px-4 py-4 text-sm font-semibold text-zinc-400">
@@ -284,14 +284,14 @@ export function Editorial() {
     <section className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-12 lg:grid-cols-2">
       <img
         src={`${assetsBase}/imports/images/uniqlo/449753.jpg`}
-        alt="Bộ sưu tập DHMQ thu đông"
+        alt="Bộ sưu tập Nét thu đông"
         loading="lazy"
         onError={handleImageError}
         className="h-80 w-full rounded-3xl object-cover object-top shadow-xl shadow-sky-200 lg:h-[440px] dark:shadow-black/60"
       />
       <Reveal>
         <h2 className="text-3xl font-extrabold tracking-tighter md:text-4xl">
-          Tối giản phom dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
+          Tối giản form dáng, <span className="text-gradient">chuẩn mực chất liệu</span>
         </h2>
         <p className="mt-3 max-w-[55ch] leading-relaxed text-zinc-600 dark:text-zinc-300">
           Thiết kế ứng dụng dễ mặc mỗi ngày, tích hợp trợ lý mua sắm và phòng thử đồ ảo giúp bạn
@@ -347,7 +347,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-8 md:grid-cols-5">
         <div>
           <p className="text-2xl font-extrabold text-white">
-            DHMQ<span className="text-sky-400">.</span>
+            nét<span className="text-sky-400">.</span>
           </p>
           <p className="mt-2 text-sm text-zinc-400">Thời trang hiện đại &amp; đa phong cách.</p>
           {aboutLinks.length > 0 && (
@@ -413,7 +413,7 @@ export function Footer() {
         </div>
       </div>
       <p className="mx-auto mt-10 max-w-[1400px] border-t border-white/10 pt-5 text-xs text-zinc-500">
-        © 2026 DHMQ Marketplace.
+        © 2026 Nét Marketplace.
       </p>
     </footer>
   )

@@ -17,7 +17,7 @@ const PLACEHOLDER_SVG = [
   '<path d="M276 286a24 24 0 1 1 40 18c-9 8-16 14-16 26v12"/>',
   '<path d="M300 342l128 84c14 9 8 30-9 30H181c-17 0-23-21-9-30l128-84z"/>',
   '</g>',
-  '<text x="300" y="516" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="24" font-weight="700" letter-spacing="6">DHMQ</text>',
+  '<text x="300" y="516" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="24" font-weight="700" letter-spacing="6">Nét</text>',
   '</svg>',
 ].join('')
 
@@ -165,6 +165,16 @@ const ERROR_MESSAGES: Record<string, Record<number, string>> = {
   orderCancel: {
     404: 'Đơn hàng không tồn tại hoặc không phải của bạn.',
     409: 'Đơn đã được shop xác nhận nên không hủy được nữa. Tải lại để xem trạng thái mới.',
+  },
+  checkout: {
+    404: 'Mã giảm giá không tồn tại hoặc đã bị gỡ. Vui lòng tải lại trang.',
+    409: 'Không thể đặt hàng do mã giảm giá, tồn kho hoặc phương thức thanh toán vừa thay đổi. Vui lòng tải lại trang để kiểm tra lại đơn hàng.',
+  },
+  adminVoucher: {
+    400: 'Dữ liệu mã giảm giá chưa hợp lệ. Kiểm tra mã, mức giảm và thời gian hiệu lực.',
+    403: 'Bạn không có quyền quản lý mã giảm giá.',
+    404: 'Mã giảm giá không còn tồn tại. Tải lại danh sách.',
+    409: 'Mã đã tồn tại hoặc đã có lượt dùng nên không thể đổi hoặc xóa. Tải lại để xem trạng thái mới.',
   },
   adminHolidays: {
     400: 'Năm không hợp lệ.',

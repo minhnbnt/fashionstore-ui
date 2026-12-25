@@ -50,7 +50,7 @@ export function sellerStatusMeta(status: string | null | undefined): StatusMeta 
   }
   if (status === 'DELIVERED') {
     return {
-      label: 'Đã giao (Đã thu COD)',
+      label: 'Đã giao hàng',
       className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200',
     }
   }

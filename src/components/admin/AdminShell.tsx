@@ -14,6 +14,7 @@ import {
   SignOut,
   SquaresFour,
   Storefront,
+  Ticket,
   Users,
 } from '@phosphor-icons/react'
 
@@ -86,6 +87,7 @@ const NAV_GROUPS: AdminNavGroup[] = [
         badgeTone: 'warning',
       },
       { to: '/admin/payments', label: 'Thanh toán', icon: CreditCard, end: false },
+      { to: '/admin/vouchers', label: 'Mã giảm giá', icon: Ticket, end: false },
     ],
   },
   {
@@ -153,6 +155,9 @@ function deriveAdminBreadcrumbs(pathname: string, pageTitle: string): Breadcrumb
   }
   if (pathname === '/admin/payments') {
     return [root, { label: 'Thanh toán' }]
+  }
+  if (pathname === '/admin/vouchers') {
+    return [root, { label: 'Mã giảm giá' }]
   }
   if (pathname === '/admin/products') {
     return [root, { label: 'Sản phẩm' }]
@@ -260,7 +265,7 @@ export default function AdminShell(props: {
     adminEmail = session.user.email
   }
 
-  let avatarSeed = 'DHMQ Admin'
+  let avatarSeed = 'Nét Admin'
   if (adminEmail !== '') {
     avatarSeed = adminEmail
   }
@@ -287,11 +292,11 @@ export default function AdminShell(props: {
 
   const brandSlot = (
     <Link
-      to="/admin"
+      to="/"
       className={cn('flex cursor-pointer items-center gap-2.5 rounded-full', FOCUS_RING_CLASS)}
     >
       <span className="flex items-center gap-1 text-2xl font-extrabold tracking-tighter text-[#17203a] dark:text-[#e2e8f0]">
-        <span>DHMQ</span>
+        <span>nét</span>
         <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#312e81] via-[#1d4ed8] to-[#38bdf8]" />
       </span>
       <span className="rounded-full bg-gradient-to-r from-[#312e81] via-[#1d4ed8] to-[#38bdf8] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-white uppercase shadow-xs">
@@ -397,7 +402,7 @@ export default function AdminShell(props: {
         brandSlot={brandSlot}
         topbarActions={topbarActions}
         sidebarContent={<AdminSidebarNav counts={queueCounts} />}
-        mobileDrawerTitle="Menu Quản trị DHMQ"
+        mobileDrawerTitle="Menu Quản trị Nét"
         mobileDrawerContent={mobileDrawerContent}
         mobileMenuOpen={mobileMenuOpen}
         onOpenMobileMenu={function () {

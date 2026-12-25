@@ -811,7 +811,7 @@ export default function AgentTab(props: AgentTabProps) {
                 {convHeaderTitle}
               </p>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Trợ lý DHMQ · Gợi ý phối đồ & tìm nhanh sản phẩm phù hợp
+                Trợ lý Nét · Gợi ý phối đồ & tìm nhanh sản phẩm phù hợp
               </p>
             </div>
           </div>
@@ -949,9 +949,7 @@ export default function AgentTab(props: AgentTabProps) {
             <span className="btn-primary mb-3 flex h-11 w-11 items-center justify-center rounded-2xl shadow-md">
               <Sparkle size={20} weight="bold" />
             </span>
-            <h3 className="text-sm font-bold text-[#17203a] dark:text-white">
-              Trợ lý mua sắm DHMQ
-            </h3>
+            <h3 className="text-sm font-bold text-[#17203a] dark:text-white">Trợ lý mua sắm Nét</h3>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Mô tả dịp mặc, kiểu dáng, tầm giá hoặc kích cỡ bạn đang tìm — chọn nhanh gợi ý bên
               dưới:

@@ -53,7 +53,7 @@ export default function AdminContent() {
   return (
     <AdminShell
       title="Nội dung sàn"
-      description="Quản lý banner, popup khuyến mãi, trang tĩnh và câu hỏi thường gặp của DHMQ."
+      description="Quản lý banner, popup khuyến mãi, trang tĩnh và câu hỏi thường gặp của Nét."
     >
       <section className={PANEL_CLASS}>
         <div

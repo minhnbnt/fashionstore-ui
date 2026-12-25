@@ -7,6 +7,7 @@ import {
   codUnavailableReason,
   orderItemSummary,
   orderStatusMeta,
+  paymentMethodLabel,
   paymentStatusLabel,
   returnStatusMeta,
 } from './orderStatus'
@@ -86,6 +87,18 @@ describe('paymentStatusLabel', () => {
 
   it('trang thai la thi hien nguyen van', () => {
     expect(paymentStatusLabel('UNKNOWN_STATUS')).toBe('UNKNOWN_STATUS')
+  })
+})
+
+describe('paymentMethodLabel', () => {
+  it('map hai phuong thuc san ho tro COD va VIETQR', () => {
+    expect(paymentMethodLabel('COD')).toBe('Thanh toán khi nhận hàng (COD)')
+    expect(paymentMethodLabel('VIETQR')).toBe('Chuyển khoản VietQR')
+  })
+
+  it('phuong thuc la thi hien nguyen van, thieu thi Khong ro', () => {
+    expect(paymentMethodLabel('OTHER')).toBe('OTHER')
+    expect(paymentMethodLabel(null)).toBe('Không rõ')
   })
 })
 
