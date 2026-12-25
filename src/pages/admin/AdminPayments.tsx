@@ -305,7 +305,10 @@ export default function AdminPayments() {
       updateParam('tab', null)
       return
     }
-    updateParam('tab', tab.toLowerCase())
+    // BUYER_WITHDRAWALS phải ghi thành 'buyer-withdrawals' (gạch ngang) để khớp
+    // với tabFromParam: ghi 'buyer_withdrawals' (gạch dưới) sẽ không được nhận
+    // diện và tab bật ngược về mặc định GATEWAYS.
+    updateParam('tab', tab.toLowerCase().replace(/_/g, '-'))
   }
 
   // Tab 1: Gateways
