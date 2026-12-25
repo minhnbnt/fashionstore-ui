@@ -220,9 +220,7 @@ export default function SellerAddProductTab({ shopId, onBack }: Props) {
     const shopsList = takeData(mineShopsQuery.data)
     currentShop = shopsList.find((s) => s.id === shopId)
   }
-  const isShopTrusted =
-    currentShop !== undefined &&
-    (currentShop.isTrusted === true || currentShop.kycStatus === 'VERIFIED')
+  const isShopTrusted = currentShop !== undefined && currentShop.isTrusted === true
 
   function reportValidationError(msg: string) {
     setFormError(msg)

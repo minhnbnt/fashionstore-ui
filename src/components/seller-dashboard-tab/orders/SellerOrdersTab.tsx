@@ -742,7 +742,10 @@ export default function SellerOrdersTab({ shopId }: Props) {
 
               const prepaid = isPrepaidOrder(order)
               let paymentMethodLabel = 'Tổng thanh toán: '
-              if (!prepaid && (order.paymentMethod === 'COD' || order.paymentMethod === undefined)) {
+              if (
+                !prepaid &&
+                (order.paymentMethod === 'COD' || order.paymentMethod === undefined)
+              ) {
                 paymentMethodLabel = 'Tổng thu COD: '
               }
               const rawOrder = orderById.get(order.id)

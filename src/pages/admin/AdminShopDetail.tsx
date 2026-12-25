@@ -9,6 +9,7 @@ import {
   useReinstateShop,
   useRejectShop,
   useSuspendShop,
+  useToggleShopTrust,
 } from '@generated/endpoints/admin-shops/admin-shops'
 import { getGetAdminStatsQueryKey } from '@generated/endpoints/admin-stats/admin-stats'
 import { getListAdminUsersQueryKey } from '@generated/endpoints/admin-users/admin-users'
@@ -24,6 +25,7 @@ import {
   MapPin,
   Package,
   Phone,
+  ShieldCheck,
   Storefront,
   User,
   Warning,
@@ -173,6 +175,20 @@ export default function AdminShopDetail() {
       },
     },
   })
+  const toggleTrust = useToggleShopTrust({
+    mutation: {
+      onSuccess: function (_res, variables) {
+        if (variables.params.trusted) {
+          completed('Đã cấp quyền Shop uy tín. Sản phẩm mới sẽ được tự động duyệt.')
+          return
+        }
+        completed('Đã gỡ cờ Shop uy tín. Sản phẩm mới sẽ chuyển sang chờ duyệt.')
+      },
+      onError: function (err) {
+        notify.fromError(err, undefined, adminErrorMessage(err))
+      },
+    },
+  })
 
   let detail: AdminShopDetailResponse | undefined
   if (detailQuery.data !== undefined) {
@@ -252,6 +268,20 @@ export default function AdminShopDetail() {
     confirmLabel = 'Mở lại shop'
     confirmPending = reinstate.isPending
   }
+  if (confirmAction === 'trust') {
+    confirmTitle = 'Cấp quyền Shop uy tín?'
+    confirmDescription =
+      'Sản phẩm mới của shop này sẽ được tự động phê duyệt và hiển thị ngay khi đăng bán.'
+    confirmLabel = 'Cấp quyền uy tín'
+    confirmPending = toggleTrust.isPending
+  }
+  if (confirmAction === 'untrust') {
+    confirmTitle = 'Gỡ cờ Shop uy tín?'
+    confirmDescription =
+      'Sản phẩm mới đăng của shop này sẽ chuyển về trạng thái Chờ duyệt (PENDING) để admin kiểm duyệt.'
+    confirmLabel = 'Gỡ cờ uy tín'
+    confirmPending = toggleTrust.isPending
+  }
 
   let reasonTitle = ''
   let reasonDescription = ''
@@ -293,6 +323,14 @@ export default function AdminShopDetail() {
     }
     if (confirmAction === 'reinstate') {
       reinstate.mutate({ id })
+      return
+    }
+    if (confirmAction === 'trust') {
+      toggleTrust.mutate({ id, params: { trusted: true } })
+      return
+    }
+    if (confirmAction === 'untrust') {
+      toggleTrust.mutate({ id, params: { trusted: false } })
     }
   }
 
@@ -335,19 +373,43 @@ export default function AdminShopDetail() {
     )
   }
   if (shop?.status === 'APPROVED') {
+    const trusted = shop.isTrusted === true
+    let trustButtonLabel = 'Cấp quyền Shop uy tín'
+    let nextTrustAction: ConfirmAction = 'trust'
+    let trustButtonClass =
+      'flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-500/15'
+    if (trusted) {
+      trustButtonLabel = 'Gỡ cờ Shop uy tín'
+      nextTrustAction = 'untrust'
+      trustButtonClass =
+        'flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300 px-4 py-2.5 text-sm font-bold text-amber-800 transition hover:bg-amber-50 dark:border-amber-400/30 dark:text-amber-300 dark:hover:bg-amber-500/15'
+    }
     actions = (
-      <button
-        type="button"
-        onClick={function () {
-          openReason('suspend')
-        }}
-        className={cn(
-          'cursor-pointer rounded-full border border-rose-300 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/15',
-          FOCUS_RING_CLASS,
-        )}
-      >
-        Tạm khóa shop
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={function () {
+            setConfirmAction(nextTrustAction)
+          }}
+          disabled={toggleTrust.isPending}
+          className={cn(trustButtonClass, 'disabled:opacity-50', FOCUS_RING_CLASS)}
+        >
+          <ShieldCheck size={17} weight="fill" />
+          {trustButtonLabel}
+        </button>
+        <button
+          type="button"
+          onClick={function () {
+            openReason('suspend')
+          }}
+          className={cn(
+            'cursor-pointer rounded-full border border-rose-300 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/15',
+            FOCUS_RING_CLASS,
+          )}
+        >
+          Tạm khóa shop
+        </button>
+      </div>
     )
   }
   if (shop?.status === 'SUSPENDED') {
@@ -455,7 +517,15 @@ export default function AdminShopDetail() {
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">/{shop.slug}</p>
                   </div>
                 </div>
-                <StatusBadge status={shop.status} />
+                <div className="flex flex-wrap items-center gap-2">
+                  {shop.isTrusted === true && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <ShieldCheck size={14} weight="fill" />
+                      Shop uy tín
+                    </span>
+                  )}
+                  <StatusBadge status={shop.status} />
+                </div>
               </div>
 
               <p className="mt-5 text-sm leading-6 text-zinc-700 dark:text-zinc-200">
@@ -940,6 +1010,12 @@ export default function AdminShopDetail() {
                   <CheckCircle size={19} weight="bold" />
                   Shop đang hoạt động
                 </div>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                  {shop.isTrusted === true &&
+                    'Shop uy tín: sản phẩm mới đăng sẽ được tự động duyệt và hiển thị ngay.'}
+                  {shop.isTrusted !== true &&
+                    'Chưa bật cờ Shop uy tín: sản phẩm mới đăng sẽ ở trạng thái Chờ duyệt (PENDING).'}
+                </p>
               </div>
             )}
           </div>

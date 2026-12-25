@@ -449,4 +449,159 @@ describe('ShopKycRegistrationModal (edit & resubmit mode)', () => {
     expect(errBox?.textContent).toContain('không còn ở trạng thái bị từ chối')
     expect(errBox?.textContent).not.toContain('Only rejected shops')
   })
+
+  it('chặn Bước 2 khi ngày cấp CCCD không hợp lệ trên lịch, ở tương lai, hoặc trước năm sinh', async () => {
+    const user = userEvent.setup()
+    renderModal({ editShopId: 'shop-edit-1' })
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    const dateInput = document.getElementById('input-id-date') as HTMLInputElement
+    await user.clear(dateInput)
+    await user.type(dateInput, '31/02/2021')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(document.getElementById('shop-registration-error')?.textContent).toContain(
+      'không hợp lệ',
+    )
+
+    const tomorrow = new Date(Date.now() + 86_400_000)
+    const tomorrowStr = `${String(tomorrow.getDate()).padStart(2, '0')}/${String(
+      tomorrow.getMonth() + 1,
+    ).padStart(2, '0')}/${tomorrow.getFullYear()}`
+    await user.clear(dateInput)
+    await user.type(dateInput, tomorrowStr)
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(document.getElementById('shop-registration-error')?.textContent).toContain('tương lai')
+
+    await user.clear(dateInput)
+    await user.type(dateInput, '01/01/2001')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(document.getElementById('shop-registration-error')?.textContent).toContain('năm sinh')
+  })
+
+  it('cho phép chọn loại hình CORPORATE và nhận file PDF cho giấy phép kinh doanh', async () => {
+    const user = userEvent.setup()
+    renderModal({ editShopId: 'shop-edit-1' })
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    const sellerTypeSelect = document.getElementById('input-seller-type') as HTMLSelectElement
+    expect(sellerTypeSelect).not.toBeNull()
+    await user.selectOptions(sellerTypeSelect, 'CORPORATE')
+
+    const businessCertInput = document.getElementById('upload-business-cert') as HTMLInputElement
+    expect(businessCertInput.accept).toContain('application/pdf')
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(document.getElementById('pledge-genuine') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-legal') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-tax') as HTMLInputElement)
+    await user.click(screen.getByRole('button', { name: 'Cập nhật & Nộp lại hồ sơ' }))
+
+    expect(resubmitMutateAsync).toHaveBeenCalledTimes(1)
+    const callArg = resubmitMutateAsync.mock.calls[0][0] as {
+      id: string
+      data: Record<string, unknown>
+    }
+    expect(callArg.data.sellerType).toBe('CORPORATE')
+  })
+
+  it('hiển thị chỉ báo PDF khi businessCertUrl là file PDF', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useGetShopRegistration).mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          ...MOCK_REGISTRATION,
+          businessCertUrl: 'https://cdn.test/kyc/owner/cert.pdf?X-Amz-Signature=abc',
+        },
+      },
+      isPending: false,
+      isFetching: false,
+      isError: false,
+      refetch: registrationRefetch,
+    } as unknown as ReturnType<typeof useGetShopRegistration>)
+
+    renderModal({ editShopId: 'shop-edit-1' })
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    expect(screen.getByText(/PDF/i)).toBeTruthy()
+  })
+})
+
+describe('ShopKycRegistrationModal (new registration mode)', () => {
+  it('cho phép chọn sellerType CORPORATE khi đăng ký mới và gửi đúng sellerType', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 })
+    vi.stubGlobal('fetch', fetchMock)
+    const uploadMod = await import('@/lib/api/uploadImage')
+    vi.spyOn(uploadMod, 'uploadImage').mockResolvedValue('up-img-mock')
+    vi.spyOn(uploadMod, 'uploadKycDocument').mockResolvedValue('up-pdf-mock')
+
+    const { onSuccess } = renderModal({ editShopId: null })
+
+    await user.type(document.getElementById('input-shop-name') as HTMLInputElement, 'Corp Shop')
+    await user.type(document.getElementById('input-shop-phone') as HTMLInputElement, '0912345678')
+    await user.type(document.getElementById('input-shop-detail') as HTMLInputElement, '123 Phố Huế')
+    await user.type(
+      document.getElementById('input-shop-desc') as HTMLTextAreaElement,
+      'Thời trang doanh nghiệp',
+    )
+    await user.upload(
+      document.getElementById('upload-shop-logo') as HTMLInputElement,
+      new File(['x'], 'logo.png', { type: 'image/png' }),
+    )
+    await user.upload(
+      document.getElementById('upload-shop-banner') as HTMLInputElement,
+      new File(['x'], 'banner.png', { type: 'image/png' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await user.selectOptions(
+      document.getElementById('input-seller-type') as HTMLSelectElement,
+      'CORPORATE',
+    )
+    await user.type(document.getElementById('input-legal-name') as HTMLInputElement, 'NGUYEN VAN A')
+    await user.type(document.getElementById('input-id-number') as HTMLInputElement, '001202001234')
+    await user.type(document.getElementById('input-id-date') as HTMLInputElement, '15/08/2021')
+    await user.type(document.getElementById('input-id-place') as HTMLInputElement, 'Cuc QLHC')
+    await user.upload(
+      document.getElementById('upload-id-front') as HTMLInputElement,
+      new File(['x'], 'front.png', { type: 'image/png' }),
+    )
+    await user.upload(
+      document.getElementById('upload-id-back') as HTMLInputElement,
+      new File(['x'], 'back.png', { type: 'image/png' }),
+    )
+    await user.upload(
+      document.getElementById('upload-id-selfie') as HTMLInputElement,
+      new File(['x'], 'selfie.png', { type: 'image/png' }),
+    )
+    await user.upload(
+      document.getElementById('upload-business-cert') as HTMLInputElement,
+      new File(['%PDF'], 'cert.pdf', { type: 'application/pdf' }),
+    )
+    expect(uploadMod.uploadKycDocument).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await user.type(document.getElementById('input-bank-account') as HTMLInputElement, '0123456789')
+    await user.click(screen.getByRole('button', { name: 'Tra cứu Napas' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await user.click(document.getElementById('pledge-genuine') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-legal') as HTMLInputElement)
+    await user.click(document.getElementById('pledge-tax') as HTMLInputElement)
+    await user.click(screen.getByRole('button', { name: 'Nộp hồ sơ eKYC & Mở shop' }))
+
+    expect(registerMutateAsync).toHaveBeenCalledTimes(1)
+    const arg = registerMutateAsync.mock.calls[0][0] as { data: Record<string, unknown> }
+    expect(arg.data.sellerType).toBe('CORPORATE')
+    expect(arg.data.businessCertUploadId).toBe('up-pdf-mock')
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 })
