@@ -170,4 +170,25 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
     })
     expect(interval).toBe(3000)
   })
+
+  it('dùng remainingAmount từ backend sau khi đã hoàn tiền và không hiện mã enum thô REFUND_PENDING', () => {
+    sessionState.value = sampleSession({
+      status: 'UNDERPAID',
+      amount: 100000,
+      receivedAmount: 40000,
+      refundStatus: 'REFUNDED',
+      refundAmount: 0,
+      refundedAmount: 40000,
+      remainingAmount: 100000,
+    })
+
+    renderVietQrPayment()
+
+    expect(screen.getByText(/Đã hoàn về ví/i)).toBeTruthy()
+    expect(screen.getAllByText(/100\.000 ₫/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText(/REFUND_PENDING/)).toBeNull()
+    expect(screen.getByRole('link', { name: /Ví của tôi/i }).getAttribute('href')).toBe(
+      '/account/wallet',
+    )
+  })
 })

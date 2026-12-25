@@ -100,7 +100,9 @@ export default function VietQrPayment() {
   const orders = session.orders ?? []
   const amount = session.amount ?? 0
   const receivedAmount = session.receivedAmount ?? 0
-  const remainingAmount = Math.max(0, amount - receivedAmount)
+  const refundedAmount = session.refundedAmount ?? 0
+  const remainingAmount =
+    session.remainingAmount ?? Math.max(0, amount - Math.max(0, receivedAmount - refundedAmount))
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-24 pb-16">
@@ -217,7 +219,16 @@ export default function VietQrPayment() {
                   Đã nhận{' '}
                   <strong className="font-extrabold tabular-nums">
                     {formatVnd(receivedAmount)}
-                  </strong>{' '}
+                  </strong>
+                  {refundedAmount > 0 && (
+                    <>
+                      {' '}
+                      · Đã hoàn về ví{' '}
+                      <strong className="font-extrabold tabular-nums">
+                        {formatVnd(refundedAmount)}
+                      </strong>
+                    </>
+                  )}{' '}
                   / Cần thanh toán{' '}
                   <strong className="font-extrabold tabular-nums">{formatVnd(amount)}</strong>. Còn
                   thiếu{' '}
@@ -226,8 +237,12 @@ export default function VietQrPayment() {
                   </strong>
                   . Bạn có thể chuyển bù đúng số tiền còn thiếu với nội dung{' '}
                   <span className="font-mono font-bold">{session.txnRef}</span> trước khi hết hạn để
-                  hệ thống tự động xác nhận, hoặc vào chi tiết đơn hàng để tạo mã QR thanh toán lại
-                  (khoản đã chuyển đang chờ hoàn tiền REFUND_PENDING).
+                  hệ thống tự động xác nhận, hoặc vào chi tiết đơn hàng để tạo mã QR thanh toán lại.
+                  Khoản tiền chuyển thiếu chưa khớp sẽ được xử lý hoàn về{' '}
+                  <Link to="/account/wallet" className="font-bold underline hover:opacity-80">
+                    Ví của tôi
+                  </Link>{' '}
+                  (tự động huỷ yêu cầu hoàn nếu bạn chuyển bù đủ trước khi hết hạn).
                 </p>
               </div>
             </div>
