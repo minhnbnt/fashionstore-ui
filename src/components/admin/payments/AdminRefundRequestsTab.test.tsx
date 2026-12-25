@@ -285,6 +285,40 @@ describe('AdminRefundRequestsTab', () => {
     expect(useListRefundRequests).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }))
   })
 
+  it('không lùi trang trong lúc đang tải trang mới (chỉ clamp khi đã có dữ liệu)', function () {
+    // Trang 0 có dữ liệu; khi admin bấm sang trang 1, query key mới chưa có
+    // cache (generated hooks không dùng keepPreviousData) → data undefined.
+    // Clamp không được xem đó là "trang rỗng" mà bật ngược về trang 0.
+    vi.mocked(useListRefundRequests).mockImplementation(function (params?: { page?: number }) {
+      const page = params?.page ?? 0
+      if (page === 0) {
+        return {
+          data: {
+            status: 200,
+            data: { items: MOCK_REFUND_REQUESTS, total: 30, page: 0, size: 15 },
+          },
+          isLoading: false,
+          isError: false,
+          error: null,
+          refetch: vi.fn(),
+        } as unknown as ReturnType<typeof useListRefundRequests>
+      }
+      return {
+        data: undefined,
+        isLoading: true,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListRefundRequests>
+    })
+
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    expect(useListRefundRequests).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+  })
+
   it('chỉ gọi API tìm kiếm sau khi admin ngừng gõ', async function () {
     renderTab()
 

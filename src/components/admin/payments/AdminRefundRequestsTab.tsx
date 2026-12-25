@@ -201,8 +201,11 @@ export default function AdminRefundRequestsTab() {
   // màn "Chưa có yêu cầu hoàn tiền" không có thanh phân trang để quay lại.
   // Điều chỉnh state ngay trong render (pattern "adjusting state when data
   // changes" của React docs) thay vì useEffect để không tạo render cascade.
+  // CHỈ clamp khi key hiện tại đã có dữ liệu: generated hooks không dùng
+  // keepPreviousData nên khi vừa chuyển trang data là undefined — lúc đó phải
+  // giữ nguyên trang đang tải, không được bật ngược về trang 0.
   const safePage = Math.min(page, totalPages - 1)
-  if (safePage !== page) {
+  if (safePage !== page && refundRequestsQuery.data?.status === 200) {
     setPage(safePage)
   }
 

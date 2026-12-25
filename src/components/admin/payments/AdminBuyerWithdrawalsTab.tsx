@@ -148,9 +148,11 @@ export default function AdminBuyerWithdrawalsTab() {
   // về rỗng, lùi về trang hợp lệ cuối cùng thay vì để admin kẹt ở màn "Chưa có
   // yêu cầu rút tiền" không có thanh phân trang để quay lại. Điều chỉnh state
   // ngay trong render (pattern "adjusting state when data changes" của React
-  // docs) thay vì useEffect để không tạo render cascade.
+  // docs) thay vì useEffect để không tạo render cascade. CHỈ clamp khi key
+  // hiện tại đã có dữ liệu: khi vừa chuyển trang data là undefined (không có
+  // keepPreviousData) thì giữ nguyên trang đang tải.
   const safePage = Math.min(page, totalPages - 1)
-  if (safePage !== page) {
+  if (safePage !== page && withdrawalsQuery.data?.status === 200) {
     setPage(safePage)
   }
 

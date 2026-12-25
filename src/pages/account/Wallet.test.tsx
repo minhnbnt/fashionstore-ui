@@ -482,6 +482,41 @@ describe('Wallet page', () => {
     expect(profileRefetch).toHaveBeenCalledTimes(1)
   })
 
+  it('không lùi/không âm trang trong lúc đang tải trang rút tiền mới', function () {
+    // Trang 0 có dữ liệu (2 trang); trang 1 vừa được yêu cầu → data undefined
+    // (không có keepPreviousData). Clamp không được chạy lúc này, và tuyệt đối
+    // không được tính ra trang âm.
+    vi.mocked(useListBuyerWithdrawals).mockImplementation(function (params?: { page?: number }) {
+      const page = params?.page ?? 0
+      if (page === 0) {
+        return {
+          data: {
+            status: 200,
+            data: { items: SAMPLE_WITHDRAWALS, total: 20, page: 0, size: 10 },
+          },
+          isLoading: false,
+          isError: false,
+          error: null,
+          refetch: vi.fn(),
+        } as unknown as ReturnType<typeof useListBuyerWithdrawals>
+      }
+      return {
+        data: undefined,
+        isLoading: true,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListBuyerWithdrawals>
+    })
+
+    renderWallet()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Yêu cầu rút tiền' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    expect(useListBuyerWithdrawals).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+  })
+
   it('giữ nguyên nội dung đang nhập khi ví refetch nền lỗi (không remount form ngân hàng)', function () {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

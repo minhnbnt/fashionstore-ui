@@ -199,15 +199,18 @@ export default function Wallet() {
   const txTotalPages = Math.ceil((txPageData?.total ?? 0) / PAGE_SIZE)
 
   const wdItems = wdPageData?.items ?? []
-  const wdTotalPages = Math.ceil((wdPageData?.total ?? 0) / PAGE_SIZE)
+  // Floor 1 để phép clamp dưới đây không bao giờ tính ra trang âm khi tổng = 0.
+  const wdTotalPages = Math.max(Math.ceil((wdPageData?.total ?? 0) / PAGE_SIZE), 1)
 
   // Hủy/duyệt xong item cuối của trang cuối làm tổng giảm: nếu trang hiện tại
   // trả về rỗng, lùi về trang hợp lệ cuối cùng thay vì kẹt ở màn "Chưa có yêu
   // cầu rút tiền" không có thanh phân trang để quay lại. Điều chỉnh state ngay
   // trong render (pattern "adjusting state when data changes" của React docs)
-  // thay vì useEffect để không tạo render cascade.
+  // thay vì useEffect để không tạo render cascade. CHỈ clamp khi key hiện tại
+  // đã có dữ liệu: khi vừa chuyển trang data là undefined (generated hooks
+  // không dùng keepPreviousData) thì giữ nguyên trang đang tải.
   const wdSafePage = Math.min(wdPage, wdTotalPages - 1)
-  if (wdSafePage !== wdPage) {
+  if (wdSafePage !== wdPage && wdPageData !== undefined) {
     setWdPage(wdSafePage)
   }
 

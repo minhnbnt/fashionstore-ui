@@ -281,6 +281,43 @@ describe('AdminBuyerWithdrawalsTab', () => {
     )
   })
 
+  it('không lùi trang trong lúc đang tải trang mới (chỉ clamp khi đã có dữ liệu)', function () {
+    // Trang 0 có dữ liệu; trang 1 mới được yêu cầu, query key chưa có cache →
+    // data undefined. Clamp không được bật ngược về trang 0 trong lúc tải.
+    vi.mocked(useListAdminBuyerWithdrawals).mockImplementation(function (params?: {
+      page?: number
+    }) {
+      const page = params?.page ?? 0
+      if (page === 0) {
+        return {
+          data: {
+            status: 200,
+            data: { items: MOCK_BUYER_WITHDRAWALS, total: 30, page: 0, size: 15 },
+          },
+          isLoading: false,
+          isError: false,
+          error: null,
+          refetch: vi.fn(),
+        } as unknown as ReturnType<typeof useListAdminBuyerWithdrawals>
+      }
+      return {
+        data: undefined,
+        isLoading: true,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListAdminBuyerWithdrawals>
+    })
+
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    expect(useListAdminBuyerWithdrawals).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1 }),
+    )
+  })
+
   it('chỉ gọi API tìm kiếm sau khi admin ngừng gõ', async function () {
     renderTab()
 
