@@ -19,6 +19,6 @@ export interface TrendPoint {
   value: number
 }
 
-export type ConfirmAction = 'approve' | 'reinstate'
+export type ConfirmAction = 'approve' | 'reinstate' | 'trust' | 'untrust'
 
 export type ReasonAction = 'reject' | 'suspend'

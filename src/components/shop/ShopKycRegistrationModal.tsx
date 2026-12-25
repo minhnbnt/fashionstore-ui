@@ -16,6 +16,7 @@ import {
   Check,
   CheckCircle,
   Clock,
+  FilePdf,
   ShieldCheck,
   UploadSimple,
   Warning,
@@ -26,7 +27,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PLACEHOLDER_IMAGE, apiErrorText, takeData } from '@/lib/api/apiAdapters'
 import { ApiError } from '@/lib/api/apiFetch'
-import { uploadImage } from '@/lib/api/uploadImage'
+import { uploadImage, uploadKycDocument } from '@/lib/api/uploadImage'
 import { normalizePersonName } from '@/lib/shop/personName'
 
 import LocationAddressSelector from '../common/LocationAddressSelector'
@@ -92,6 +93,55 @@ function findMatchingBankBin(banks: BankResponse[], bankName: string): string {
     }
   }
   return ''
+}
+
+function isPdfUrl(url: string | null): boolean {
+  if (url === null) {
+    return false
+  }
+  if (url.startsWith('data:application/pdf')) {
+    return true
+  }
+  const pathPart = url.split('?')[0]?.toLowerCase() ?? ''
+  return pathPart.endsWith('.pdf')
+}
+
+function validateIdIssuedDateAndAge(idIssuedDate: string, idNumber: string): string | null {
+  const trimmed = idIssuedDate.trim()
+  if (trimmed === '') {
+    return 'Vui lòng nhập ngày cấp CCCD.'
+  }
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed)
+  if (!match) {
+    return 'Ngày cấp CCCD phải đúng định dạng dd/MM/yyyy (VD: 15/08/2021).'
+  }
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  const parsed = new Date(year, month - 1, day)
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return 'Ngày cấp CCCD không hợp lệ trên lịch.'
+  }
+
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (parsed.getTime() > today.getTime()) {
+    return 'Ngày cấp CCCD không được ở tương lai.'
+  }
+
+  const cleanId = idNumber.trim()
+  if (/^\d{12}$/.test(cleanId)) {
+    const centuryGender = Number(cleanId[3])
+    const birthYear = 1900 + Math.floor(centuryGender / 2) * 100 + Number(cleanId.slice(4, 6))
+    if (year < birthYear) {
+      return 'Ngày cấp CCCD không thể trước năm sinh trên CCCD.'
+    }
+  }
+  return null
 }
 
 function getStepClass(stepNumber: number, activeStep: number): string {
@@ -176,6 +226,7 @@ export default function ShopKycRegistrationModal({
   const [businessCertUploadId, setBusinessCertUploadId] = useState('')
   const [businessCertPreview, setBusinessCertPreview] = useState<string | null>(null)
   const [businessCertUploading, setBusinessCertUploading] = useState(false)
+  const [businessCertFileName, setBusinessCertFileName] = useState<string | null>(null)
 
   // Step 3: Bank Account for Settlement (Tự động tra cứu Napas 24/7)
   const [bankName, setBankName] = useState('Vietcombank')
@@ -265,6 +316,7 @@ export default function ShopKycRegistrationModal({
     setIdSelfiePreview(registration.idSelfieUrl ?? null)
     setBusinessCertUploadId(registration.businessCertUploadId ?? '')
     setBusinessCertPreview(registration.businessCertUrl ?? null)
+    setBusinessCertFileName(null)
 
     const regBankName = registration.bankName ?? ''
     const regBankAccount = registration.bankAccount ?? ''
@@ -460,6 +512,46 @@ export default function ShopKycRegistrationModal({
     }
   }
 
+  async function handleBusinessCertUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) {
+      return
+    }
+
+    setBusinessCertUploading(true)
+    setErrorMessage(null)
+    setBusinessCertFileName(file.name)
+
+    if (file.type === 'application/pdf') {
+      setBusinessCertPreview(`data:application/pdf;name=${encodeURIComponent(file.name)}`)
+    } else {
+      const reader = new FileReader()
+      reader.onload = function (event) {
+        if (typeof event.target?.result === 'string') {
+          setBusinessCertPreview(event.target.result)
+        }
+      }
+      reader.readAsDataURL(file)
+    }
+
+    try {
+      const key = await uploadKycDocument(file)
+      setBusinessCertUploadId(key)
+    } catch (err: unknown) {
+      let msg = 'Tải giấy phép thất bại, vui lòng thử lại.'
+      if (err instanceof Error && err.message) {
+        msg = err.message
+      }
+      setErrorMessage(msg)
+      setBusinessCertPreview(null)
+      setBusinessCertUploadId('')
+      setBusinessCertFileName(null)
+    } finally {
+      setBusinessCertUploading(false)
+    }
+  }
+
   function handleNameChange(val: string) {
     setName(val)
     if (isEditMode) {
@@ -542,13 +634,9 @@ export default function ShopKycRegistrationModal({
       setErrorMessage('Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số hợp lệ.')
       return false
     }
-    if (idIssuedDate.trim() === '') {
-      setErrorMessage('Vui lòng nhập ngày cấp CCCD.')
-      return false
-    }
-    const dateRegex = /^\d{2}\/\d{2}\/\d{4}$/
-    if (dateRegex.test(idIssuedDate.trim()) === false) {
-      setErrorMessage('Ngày cấp CCCD phải đúng định dạng dd/MM/yyyy (VD: 15/08/2021).')
+    const dateError = validateIdIssuedDateAndAge(idIssuedDate, cleanId)
+    if (dateError !== null) {
+      setErrorMessage(dateError)
       return false
     }
     if (idIssuedPlace.trim() === '') {
@@ -697,7 +785,7 @@ export default function ShopKycRegistrationModal({
           bannerUploadId: bannerUploadId.trim(),
           phone: phone.trim(),
           address: address.trim(),
-          sellerType: 'INDIVIDUAL',
+          sellerType,
           legalName: legalName.trim(),
           idNumber: idNumber.trim(),
           idIssuedDate: idIssuedDate.trim(),
@@ -1066,6 +1154,27 @@ export default function ShopKycRegistrationModal({
                 </div>
               </div>
 
+              {/* Loại hình người bán */}
+              <div>
+                <label
+                  htmlFor="input-seller-type"
+                  className="block text-xs font-bold text-zinc-700 dark:text-zinc-300"
+                >
+                  Loại hình người bán <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  id="input-seller-type"
+                  value={sellerType}
+                  onChange={(e) =>
+                    setSellerType(e.target.value === 'CORPORATE' ? 'CORPORATE' : 'INDIVIDUAL')
+                  }
+                  className={`${INPUT_BASE} font-medium`}
+                >
+                  <option value="INDIVIDUAL">Cá nhân</option>
+                  <option value="CORPORATE">Hộ kinh doanh / Doanh nghiệp</option>
+                </select>
+              </div>
+
               {/* Họ tên thật theo CCCD */}
               <div>
                 <label
@@ -1330,16 +1439,10 @@ export default function ShopKycRegistrationModal({
                   <input
                     id="upload-business-cert"
                     type="file"
-                    accept="image/*"
+                    accept="image/*,application/pdf"
                     disabled={businessCertUploading}
                     onChange={(e) => {
-                      void handleUpload(
-                        e,
-                        setBusinessCertUploadId,
-                        setBusinessCertPreview,
-                        setBusinessCertUploading,
-                        'kyc',
-                      )
+                      void handleBusinessCertUpload(e)
                     }}
                     className="hidden"
                   />
@@ -1351,11 +1454,19 @@ export default function ShopKycRegistrationModal({
                       />
                       <span className="mt-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">
                         {businessCertUploading && 'Đang tải lên…'}
-                        {!businessCertUploading && 'Tải ảnh Giấy phép kinh doanh (nếu có)'}
+                        {!businessCertUploading && 'Tải ảnh hoặc PDF Giấy phép kinh doanh (nếu có)'}
                       </span>
                     </span>
                   )}
-                  {businessCertPreview && (
+                  {businessCertPreview && isPdfUrl(businessCertPreview) && (
+                    <span className="flex items-center justify-center gap-2 text-xs font-semibold text-blue-700 dark:text-sky-300">
+                      <FilePdf size={24} weight="fill" className="shrink-0 text-rose-600" />
+                      <span className="truncate">
+                        {businessCertFileName ?? 'Tài liệu PDF giấy phép đã tải lên'}
+                      </span>
+                    </span>
+                  )}
+                  {businessCertPreview && !isPdfUrl(businessCertPreview) && (
                     <span className="relative block h-full w-full">
                       <img
                         src={businessCertPreview}
@@ -1365,7 +1476,7 @@ export default function ShopKycRegistrationModal({
                       />
                       <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 opacity-0 transition group-hover:opacity-100">
                         <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-zinc-900 shadow dark:bg-[#11182a] dark:text-white">
-                          Đổi ảnh
+                          Đổi tệp
                         </span>
                       </span>
                     </span>
@@ -1378,6 +1489,7 @@ export default function ShopKycRegistrationModal({
                       onClick={function () {
                         setBusinessCertUploadId('')
                         setBusinessCertPreview(null)
+                        setBusinessCertFileName(null)
                       }}
                       className="cursor-pointer text-xs font-semibold text-rose-600 transition hover:underline dark:text-rose-400"
                     >

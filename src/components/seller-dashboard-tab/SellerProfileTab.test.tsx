@@ -11,12 +11,14 @@ import type { ShopProfileData } from '@/types/seller'
 const {
   updateShopMutateAsync,
   updateProfileMutateAsync,
+  lookupAccountMutateAsync,
   useGetShopRegistrationMock,
   notifyPromiseMock,
   notifyErrorMock,
 } = vi.hoisted(() => ({
   updateShopMutateAsync: vi.fn(),
   updateProfileMutateAsync: vi.fn(),
+  lookupAccountMutateAsync: vi.fn(),
   useGetShopRegistrationMock: vi.fn(),
   notifyPromiseMock: vi.fn((promise: Promise<unknown>) => promise),
   notifyErrorMock: vi.fn(),
@@ -48,6 +50,10 @@ vi.mock('@generated/endpoints/banks/banks', () => ({
         { bin: '970436', code: 'VCB', shortName: 'Vietcombank', name: 'Vietcombank' },
       ],
     },
+  })),
+  useLookupAccount: vi.fn(() => ({
+    mutateAsync: lookupAccountMutateAsync,
+    isPending: false,
   })),
 }))
 
@@ -103,6 +109,10 @@ describe('SellerProfileTab', () => {
     })
     updateShopMutateAsync.mockResolvedValue({ status: 200, data: {} })
     updateProfileMutateAsync.mockResolvedValue({ status: 200, data: {} })
+    lookupAccountMutateAsync.mockResolvedValue({
+      status: 200,
+      data: { bankCode: 'TCB', accountNumber: '190399998888', accountName: 'NGUYEN VAN A' },
+    })
   })
 
   afterEach(() => {
@@ -224,24 +234,31 @@ describe('SellerProfileTab', () => {
     })
   })
 
-  it('chặn lưu khi tên chủ tài khoản ngân hàng không khớp Họ tên trên CCCD, cho lưu khi khớp bỏ dấu', async () => {
+  it('chặn lưu khi đổi số tài khoản ngân hàng mà chưa tra cứu lại Napas, cho lưu sau khi xác thực Napas', async () => {
     const user = userEvent.setup()
     renderProfile()
 
-    const holderInput = screen.getByLabelText(/Tên chủ tài khoản/i)
-    await user.clear(holderInput)
-    await user.type(holderInput, 'TRAN THI KHAC')
-
-    expect(screen.getByText(/phải trùng khớp.*NGUYEN VAN A/i)).toBeTruthy()
+    const accountInput = screen.getByLabelText(/Số tài khoản ngân hàng/i) as HTMLInputElement
+    const holderInput = screen.getByLabelText(/Tên chủ tài khoản/i) as HTMLInputElement
     const saveBtn = screen.getByRole('button', { name: 'Lưu hồ sơ shop' }) as HTMLButtonElement
+
+    expect(holderInput.readOnly).toBe(true)
+
+    await user.clear(accountInput)
+    await user.type(accountInput, '190399998888')
+
+    expect(holderInput.value).toBe('')
     expect(saveBtn.disabled).toBe(true)
+    expect(screen.getByRole('alert').textContent).toContain('Tra cứu Napas')
 
-    await user.click(saveBtn)
-    expect(updateShopMutateAsync).not.toHaveBeenCalled()
-    expect(updateProfileMutateAsync).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Tra cứu Napas' }))
 
-    await user.clear(holderInput)
-    await user.type(holderInput, 'Nguyễn Văn A')
+    await waitFor(() => {
+      expect(lookupAccountMutateAsync).toHaveBeenCalledWith({
+        data: { bin: '970407', accountNumber: '190399998888' },
+      })
+    })
+    expect(holderInput.value).toBe('NGUYEN VAN A')
     expect(saveBtn.disabled).toBe(false)
 
     await user.click(saveBtn)

@@ -39,6 +39,23 @@ export async function uploadImage(file: File, purpose?: PresignRequestPurpose): 
   return (await uploadImageWithUrl(file, purpose)).uploadId
 }
 
+/** Upload giấy tờ KYC hỗ trợ ảnh (trừ SVG) và PDF dưới prefix riêng tư `kyc/`. */
+export async function uploadKycDocument(file: File): Promise<string> {
+  const isImage = file.type.startsWith('image/')
+  const isPdf = file.type === 'application/pdf'
+  if (file.type === 'image/svg+xml') {
+    throw new Error('Không nhận file SVG.')
+  }
+  if (!isImage && !isPdf) {
+    throw new Error('Chỉ nhận file ảnh hoặc PDF.')
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error('Tệp tối đa 5 MB.')
+  }
+
+  return (await putViaPresign(file, 'kyc')).uploadId
+}
+
 export function checkVideoDuration(file: File, maxSeconds = 60): Promise<number> {
   return new Promise((resolve, reject) => {
     const video = document.createElement('video')

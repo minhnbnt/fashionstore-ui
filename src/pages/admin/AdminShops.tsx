@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 
 import { useListAdminShops } from '@generated/endpoints/admin-shops/admin-shops'
-import { MagnifyingGlass, Storefront } from '@phosphor-icons/react'
+import { MagnifyingGlass, ShieldCheck, Storefront } from '@phosphor-icons/react'
 
 import AdminShell from '@/components/admin/AdminShell'
 import Pagination from '@/components/search/Pagination'
@@ -208,9 +208,17 @@ export default function AdminShops() {
                         className="transition hover:bg-sky-50/60 dark:hover:bg-white/5"
                       >
                         <td className="px-5 py-4">
-                          <p className="font-bold text-[#17203a] dark:text-[#e2e8f0]">
-                            {shop.name}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-bold text-[#17203a] dark:text-[#e2e8f0]">
+                              {shop.name}
+                            </p>
+                            {shop.isTrusted === true && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                <ShieldCheck size={12} weight="fill" />
+                                Uy tín
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                             /{shop.slug}
                           </p>
@@ -266,9 +274,17 @@ export default function AdminShops() {
                   <article key={shop.id} className={cn(PANEL_CLASS, 'space-y-3 p-4')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[#17203a] dark:text-[#e2e8f0]">
-                          {shop.name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-sm font-bold text-[#17203a] dark:text-[#e2e8f0]">
+                            {shop.name}
+                          </p>
+                          {shop.isTrusted === true && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              <ShieldCheck size={12} weight="fill" />
+                              Uy tín
+                            </span>
+                          )}
+                        </div>
                         <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                           /{shop.slug}
                         </p>

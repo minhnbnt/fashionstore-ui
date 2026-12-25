@@ -6,6 +6,7 @@ import {
   MAX_VIDEO_BYTES,
   uploadImage,
   uploadImageWithUrl,
+  uploadKycDocument,
   uploadVideo,
 } from './uploadImage'
 
@@ -120,6 +121,46 @@ describe('uploadImage', () => {
     const file = new File(['x'], 'a.webp', { type: 'image/webp' })
 
     await expect(uploadImage(file)).rejects.toThrow('Upload tệp thất bại, thử lại sau.')
+  })
+})
+
+describe('uploadKycDocument', () => {
+  it('chấp nhận PDF và truyền purpose kyc', async () => {
+    stubPresign('doc-1')
+    stubPutResponse(true)
+    const file = new File(['%PDF'], 'license.pdf', { type: 'application/pdf' })
+
+    const id = await uploadKycDocument(file)
+
+    expect(id).toBe('doc-1')
+    expect(presignMock).toHaveBeenCalledWith({ contentType: 'application/pdf', purpose: 'kyc' })
+  })
+
+  it('chấp nhận ảnh hợp lệ và truyền purpose kyc', async () => {
+    stubPresign('doc-2')
+    stubPutResponse(true)
+    const file = new File(['x'], 'license.png', { type: 'image/png' })
+
+    const id = await uploadKycDocument(file)
+
+    expect(id).toBe('doc-2')
+    expect(presignMock).toHaveBeenCalledWith({ contentType: 'image/png', purpose: 'kyc' })
+  })
+
+  it('chặn SVG, định dạng khác ảnh/PDF và file vượt 5 MB', async () => {
+    stubPutResponse(true)
+
+    await expect(
+      uploadKycDocument(new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' })),
+    ).rejects.toThrow('Không nhận file SVG.')
+    await expect(
+      uploadKycDocument(new File(['hi'], 'a.txt', { type: 'text/plain' })),
+    ).rejects.toThrow('Chỉ nhận file ảnh hoặc PDF.')
+
+    const big = new File([new ArrayBuffer(8)], 'big.pdf', { type: 'application/pdf' })
+    Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 })
+    await expect(uploadKycDocument(big)).rejects.toThrow('Tệp tối đa 5 MB.')
+    expect(presignMock).not.toHaveBeenCalled()
   })
 })
 

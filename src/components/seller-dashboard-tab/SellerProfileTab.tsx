@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { useListBanks } from '@generated/endpoints/banks/banks'
+import { useListBanks, useLookupAccount } from '@generated/endpoints/banks/banks'
 import { getGetMyShopsQueryKey } from '@generated/endpoints/seller-staff-roles/seller-staff-roles'
 import {
   getMineQueryKey,
@@ -9,6 +9,7 @@ import {
   useUpdateProfile,
 } from '@generated/endpoints/shops/shops'
 import {
+  ArrowClockwise,
   Bank,
   CheckCircle,
   CircleNotch,
@@ -68,8 +69,16 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
   )
   const [logoUploading, setLogoUploading] = useState(false)
   const [bannerUploading, setBannerUploading] = useState(false)
+  const [bankLookupLoading, setBankLookupLoading] = useState(false)
+  const [bankLookupError, setBankLookupError] = useState<string | null>(null)
+  const [isNapasVerified, setIsNapasVerified] = useState(
+    profile.bankName.trim() !== '' &&
+      profile.bankAccount.trim() !== '' &&
+      profile.bankHolder.trim() !== '',
+  )
 
   const banksQuery = useListBanks()
+  const lookupAccountMutation = useLookupAccount()
   let banks: BankResponse[] = []
   if (banksQuery.data !== undefined) {
     const rawBanks = takeData(banksQuery.data)
@@ -97,9 +106,46 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
   const hasLegalName = legalName !== ''
   const normalizedLegalName = normalizePersonName(legalName)
   const normalizedBankHolder = normalizePersonName(formData.bankHolder)
+  const bankChanged =
+    formData.bankName.trim() !== profile.bankName.trim() ||
+    formData.bankAccount.trim() !== profile.bankAccount.trim() ||
+    formData.bankHolder.trim() !== profile.bankHolder.trim()
+  const requiresNapasReverify = bankChanged && !isNapasVerified
   const isBankHolderMatch =
     hasLegalName && normalizedBankHolder !== '' && normalizedBankHolder === normalizedLegalName
-  const isBankHolderMismatch = hasLegalName && normalizedBankHolder !== normalizedLegalName
+  const isBankHolderMismatch =
+    hasLegalName &&
+    formData.bankHolder.trim() !== '' &&
+    normalizedBankHolder !== normalizedLegalName
+
+  async function handleLookupAccount() {
+    const acc = formData.bankAccount.trim()
+    if (selectedBankBin === '' || acc.length < 6) {
+      return
+    }
+    setBankLookupLoading(true)
+    setBankLookupError(null)
+    try {
+      const res = await lookupAccountMutation.mutateAsync({
+        data: { bin: selectedBankBin, accountNumber: acc },
+      })
+      const data = takeData(res)
+      if (data.accountName) {
+        setFormData((prev) => ({ ...prev, bankHolder: data.accountName ?? '' }))
+        setIsNapasVerified(true)
+      }
+    } catch (err: unknown) {
+      setIsNapasVerified(false)
+      setBankLookupError(
+        apiErrorText(
+          err,
+          'Không tìm thấy tài khoản tại ngân hàng đã chọn. Vui lòng kiểm tra lại số tài khoản.',
+        ),
+      )
+    } finally {
+      setBankLookupLoading(false)
+    }
+  }
 
   const updateProfileMutation = useUpdateProfile()
   const updateShopMutation = useUpdate2()
@@ -164,6 +210,10 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isBusy) return
+    if (requiresNapasReverify) {
+      notify.error('Vui lòng tra cứu và xác thực Napas 24/7 khi thay đổi tài khoản ngân hàng.')
+      return
+    }
     if (isBankHolderMismatch) {
       notify.error(
         `Tên chủ tài khoản ngân hàng phải trùng khớp với Họ và tên trên CCCD (${legalName}).`,
@@ -200,7 +250,7 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
         <div className="flex items-center gap-2">
           <button
             type="submit"
-            disabled={isBusy || isBankHolderMismatch}
+            disabled={isBusy || isBankHolderMismatch || requiresNapasReverify}
             className="btn-primary flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isBusy && <CircleNotch size={16} className="animate-spin" />}
@@ -510,7 +560,24 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               idPrefix="seller-profile-bank"
               onSelectBank={(bank) => {
                 const chosenName = bank.shortName || bank.name || bank.code || ''
-                setFormData({ ...formData, bankName: chosenName })
+                if (chosenName === formData.bankName) {
+                  return
+                }
+                const matchesInitial = chosenName.trim() === profile.bankName.trim()
+                setFormData({
+                  ...formData,
+                  bankName: chosenName,
+                  bankHolder:
+                    matchesInitial && formData.bankAccount.trim() === profile.bankAccount.trim()
+                      ? profile.bankHolder
+                      : '',
+                })
+                setIsNapasVerified(
+                  matchesInitial &&
+                    formData.bankAccount.trim() === profile.bankAccount.trim() &&
+                    profile.bankHolder.trim() !== '',
+                )
+                setBankLookupError(null)
               }}
             />
 
@@ -521,30 +588,87 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               >
                 Số tài khoản ngân hàng
               </label>
-              <input
-                id="bankAccountInput"
-                type="text"
-                value={formData.bankAccount}
-                onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
-                className="w-full rounded-full border border-zinc-300 bg-white/80 px-3.5 py-2 font-mono text-xs text-zinc-900 focus:border-blue-600 focus:outline-none dark:border-white/15 dark:bg-white/10 dark:text-white"
-              />
+              <div className="relative">
+                <input
+                  id="bankAccountInput"
+                  type="text"
+                  value={formData.bankAccount}
+                  onChange={(e) => {
+                    const nextAcc = e.target.value
+                    const matchesInitial =
+                      nextAcc.trim() === profile.bankAccount.trim() &&
+                      formData.bankName.trim() === profile.bankName.trim()
+                    setFormData({
+                      ...formData,
+                      bankAccount: nextAcc,
+                      bankHolder: matchesInitial ? profile.bankHolder : '',
+                    })
+                    setIsNapasVerified(matchesInitial && profile.bankHolder.trim() !== '')
+                    setBankLookupError(null)
+                  }}
+                  className="w-full rounded-full border border-zinc-300 bg-white/80 py-2 pr-28 pl-3.5 font-mono text-xs text-zinc-900 focus:border-blue-600 focus:outline-none dark:border-white/15 dark:bg-white/10 dark:text-white"
+                />
+                <button
+                  type="button"
+                  id="btn-profile-lookup-napas"
+                  disabled={
+                    bankLookupLoading ||
+                    selectedBankBin === '' ||
+                    formData.bankAccount.trim().length < 6
+                  }
+                  onClick={() => {
+                    void handleLookupAccount()
+                  }}
+                  className="absolute top-1 right-1 flex cursor-pointer items-center gap-1 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {bankLookupLoading && <ArrowClockwise size={12} className="animate-spin" />}
+                  <span>{bankLookupLoading ? 'Đang tra...' : 'Tra cứu Napas'}</span>
+                </button>
+              </div>
+              {bankLookupError !== null && (
+                <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  <Warning size={13} weight="bold" className="shrink-0" />
+                  <span>{bankLookupError}</span>
+                </p>
+              )}
             </div>
 
             <div>
-              <label
-                htmlFor="bankHolderInput"
-                className="mb-1 block text-xs font-semibold text-zinc-700 dark:text-zinc-200"
-              >
-                Tên chủ tài khoản (In hoa)
-              </label>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="bankHolderInput"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"
+                >
+                  Tên chủ tài khoản (Xác thực Napas 24/7)
+                </label>
+                {isNapasVerified && (
+                  <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                    <CheckCircle size={11} weight="fill" />
+                    Đã xác thực
+                  </span>
+                )}
+              </div>
               <input
                 id="bankHolderInput"
                 type="text"
+                readOnly
                 value={formData.bankHolder}
-                onChange={(e) => setFormData({ ...formData, bankHolder: e.target.value })}
-                className="w-full rounded-full border border-zinc-300 bg-white/80 px-3.5 py-2 text-xs text-zinc-900 uppercase focus:border-blue-600 focus:outline-none dark:border-white/15 dark:bg-white/10 dark:text-white"
+                placeholder="Tự động điền sau khi tra cứu Napas"
+                className="w-full cursor-not-allowed rounded-full border border-zinc-200 bg-zinc-100 px-3.5 py-2 text-xs font-bold text-zinc-800 uppercase focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
               />
-              {isBankHolderMatch && (
+              {requiresNapasReverify && (
+                <div
+                  role="alert"
+                  className="mt-2 flex items-start gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+                >
+                  <Warning size={14} weight="bold" className="mt-0.5 shrink-0" />
+                  <span>
+                    Bạn đã thay đổi thông tin ngân hàng. Vui lòng bấm &ldquo;Tra cứu Napas&rdquo; để
+                    xác thực Napas 24/7 trước khi lưu.
+                  </span>
+                </div>
+              )}
+              {isBankHolderMatch && !requiresNapasReverify && (
                 <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                   <CheckCircle size={14} weight="fill" className="shrink-0" />
                   <span>Trùng khớp với Họ tên trên CCCD: {legalName}</span>
@@ -596,7 +720,7 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
       <div className="flex justify-end pt-2">
         <button
           type="submit"
-          disabled={isBusy || isBankHolderMismatch}
+          disabled={isBusy || isBankHolderMismatch || requiresNapasReverify}
           className="btn-primary flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold shadow transition-colors disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isBusy && <CircleNotch size={18} className="animate-spin" />}
