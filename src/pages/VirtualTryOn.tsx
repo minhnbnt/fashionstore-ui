@@ -85,6 +85,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
   const [resultImageUrl, setResultImageUrl] = useState<string | null>(null)
   const [tryOnStatus, setTryOnStatus] = useState<TryOnStatus | null>(null)
   const [resultView, setResultView] = useState<'result' | 'original'>('result')
+  const [extraInstruction, setExtraInstruction] = useState('')
   const personPreviewUrlRef = useRef<string | null>(null)
   const resultImageUrlRef = useRef<string | null>(null)
   const tryOnSeqRef = useRef(0)
@@ -371,6 +372,10 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     }
 
     const mode = inferTryOnMode(product.name ?? '', product.description ?? '')
+    let extraRequest: string | undefined
+    if (extraInstruction.trim() !== '') {
+      extraRequest = extraInstruction.trim()
+    }
     const onStatus = function (status: TryOnStatus) {
       if (tryOnSeqRef.current !== seq) {
         return
@@ -381,6 +386,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
       personFile: readyFile,
       garmentImageUrl: primaryTryOnImageUrl,
       mode,
+      extraRequest,
       onStatus,
     })
       .then(function (result) {
@@ -641,6 +647,29 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
               {personImage.error}
             </p>
           )}
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="tryon-extra-instruction"
+              className="text-[13px] font-bold text-[#17203a] dark:text-white"
+            >
+              Chỉ dẫn thêm (không bắt buộc)
+            </label>
+            <textarea
+              id="tryon-extra-instruction"
+              value={extraInstruction}
+              maxLength={200}
+              rows={2}
+              onChange={function (event) {
+                setExtraInstruction(event.target.value)
+              }}
+              placeholder="vd: giữ nguyên quần jean và giày"
+              className="w-full resize-none rounded-2xl border border-zinc-300 bg-white/80 px-3 py-2 text-xs text-[#17203a] outline-none placeholder:text-zinc-400 focus:border-blue-600 dark:border-white/15 dark:bg-white/10 dark:text-white dark:placeholder:text-zinc-500"
+            />
+            <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Chỉ dẫn thêm chỉ ảnh hưởng ảnh thử đồ, không phải lệnh cứng.
+            </p>
+          </div>
 
           <div className="flex flex-col gap-2">
             <button
