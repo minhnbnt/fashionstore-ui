@@ -4,12 +4,10 @@ import { useSearchParams } from 'react-router'
 import {
   getListAdminWithdrawalsQueryKey,
   getListPaymentGatewaysQueryKey,
-  getListPaymentTransactionsQueryKey,
   useApproveWithdrawal,
   useListAdminWithdrawals,
   useListPaymentGateways,
   useListPaymentTransactions,
-  useMarkTransactionRefunded,
   useRejectWithdrawal,
   useUpdatePaymentGateway,
 } from '@generated/endpoints/admin-payments/admin-payments'
@@ -32,7 +30,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 
 import AdminShell from '@/components/admin/AdminShell'
-import Modal from '@/components/Modal'
+import AdminBuyerWithdrawalsTab from '@/components/admin/payments/AdminBuyerWithdrawalsTab'
+import AdminRefundRequestsTab from '@/components/admin/payments/AdminRefundRequestsTab'
 import Pagination from '@/components/search/Pagination'
 import BankSearchSelector from '@/components/seller/BankSearchSelector'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
@@ -59,7 +58,6 @@ import {
   successButtonClass,
   switchKnobClass,
   switchTrackClass,
-  TEXTAREA_CLASS,
 } from '@/lib/ui/styles'
 
 import type { AdminWithdrawalResponse } from '@generated/model/adminWithdrawalResponse'
@@ -72,9 +70,9 @@ import type { UpdatePaymentGatewayRequest } from '@generated/model/updatePayment
 
 const PAGE_SIZE = 15
 
-type MainTabKey = 'GATEWAYS' | 'TRANSACTIONS' | 'WITHDRAWALS'
-
 const SEARCH_DEBOUNCE_MS = 400
+
+type MainTabKey = 'GATEWAYS' | 'TRANSACTIONS' | 'WITHDRAWALS' | 'BUYER_WITHDRAWALS'
 
 /** Tab nằm trên URL (?tab=transactions) để tải lại trang hoặc gửi link vẫn mở đúng tab. */
 function tabFromParam(value: string | null): MainTabKey {
@@ -84,11 +82,10 @@ function tabFromParam(value: string | null): MainTabKey {
   if (value === 'withdrawals') {
     return 'WITHDRAWALS'
   }
+  if (value === 'buyer-withdrawals') {
+    return 'BUYER_WITHDRAWALS'
+  }
   return 'GATEWAYS'
-}
-
-function hasText(value: string | null | undefined): value is string {
-  return typeof value === 'string' && value.trim() !== ''
 }
 
 interface WithdrawalAction {
@@ -121,8 +118,16 @@ function withdrawalConfirmDescription(action: WithdrawalAction): string {
 
 const MAIN_TABS: { key: MainTabKey; label: string }[] = [
   { key: 'GATEWAYS', label: 'Cổng thanh toán' },
-  { key: 'TRANSACTIONS', label: 'Giao dịch & Hoàn tiền' },
+  { key: 'TRANSACTIONS', label: 'Hoàn tiền về ví & Giao dịch' },
   { key: 'WITHDRAWALS', label: 'Yêu cầu rút tiền Shop' },
+  { key: 'BUYER_WITHDRAWALS', label: 'Rút tiền Khách hàng' },
+]
+
+type TxSubTabKey = 'REFUND_QUEUE' | 'VIETQR_TRANSACTIONS'
+
+const TX_SUB_TABS: { key: TxSubTabKey; label: string }[] = [
+  { key: 'REFUND_QUEUE', label: 'Hàng đợi hoàn tiền về ví' },
+  { key: 'VIETQR_TRANSACTIONS', label: 'Giao dịch VietQR' },
 ]
 
 type TxStatusFilter = 'ALL' | ListPaymentTransactionsStatus
@@ -279,7 +284,6 @@ export default function AdminPayments() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = tabFromParam(searchParams.get('tab'))
-  const onlyPendingRefund = searchParams.get('refund') === 'pending'
 
   function updateParam(key: string, value: string | null) {
     setSearchParams(
@@ -302,14 +306,6 @@ export default function AdminPayments() {
       return
     }
     updateParam('tab', tab.toLowerCase())
-  }
-
-  function setOnlyPendingRefund(on: boolean) {
-    if (on) {
-      updateParam('refund', 'pending')
-      return
-    }
-    updateParam('refund', null)
   }
 
   // Tab 1: Gateways
@@ -454,7 +450,8 @@ export default function AdminPayments() {
       })
   }
 
-  // Tab 2: Transactions & Refunds
+  // Tab 2: Refund Queue & VietQR Transactions
+  const [txSubTab, setTxSubTab] = useState<TxSubTabKey>('REFUND_QUEUE')
   const [txStatusFilter, setTxStatusFilter] = useState<TxStatusFilter>('ALL')
   const [txSearchInput, setTxSearchInput] = useState('')
   const [txSearchQuery, setTxSearchQuery] = useState('')
@@ -472,9 +469,17 @@ export default function AdminPayments() {
     },
     [txSearchInput],
   )
-  const [refundTarget, setRefundTarget] = useState<PaymentTransactionResponse | null>(null)
-  const [refundNote, setRefundNote] = useState('')
-  const [refundNoteError, setRefundNoteError] = useState<string | null>(null)
+
+  // Bộ lọc "chờ hoàn tiền" cũng nằm trên URL (?refund=pending) như master cũ.
+  const onlyPendingRefund = searchParams.get('refund') === 'pending'
+
+  function setOnlyPendingRefund(on: boolean) {
+    if (on) {
+      updateParam('refund', 'pending')
+      return
+    }
+    updateParam('refund', null)
+  }
 
   const txParams: ListPaymentTransactionsParams = {
     page: txPage,
@@ -491,7 +496,6 @@ export default function AdminPayments() {
   }
 
   const transactionsQuery = useListPaymentTransactions(txParams)
-  const markRefundedMutation = useMarkTransactionRefunded()
 
   let transactions: PaymentTransactionResponse[] = []
   let txTotal = 0
@@ -504,59 +508,6 @@ export default function AdminPayments() {
   let totalTxPages = Math.ceil(txTotal / PAGE_SIZE)
   if (totalTxPages < 1) {
     totalTxPages = 1
-  }
-
-  function openRefundModal(tx: PaymentTransactionResponse) {
-    setRefundTarget(tx)
-    setRefundNote('')
-    setRefundNoteError(null)
-  }
-
-  function closeRefundModal() {
-    if (markRefundedMutation.isPending) {
-      return
-    }
-    setRefundTarget(null)
-    setRefundNote('')
-    setRefundNoteError(null)
-  }
-
-  function handleConfirmRefund(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (refundTarget === null || refundTarget.id === undefined) {
-      return
-    }
-    const trimmed = refundNote.trim()
-    if (trimmed.length < 5 || trimmed.length > 500) {
-      const msg = 'Vui lòng nhập ghi chú đối soát hoàn tiền từ 5 đến 500 ký tự.'
-      setRefundNoteError(msg)
-      notify.warning('Ghi chú chưa hợp lệ', msg)
-      return
-    }
-
-    const targetId = refundTarget.id
-    void notify
-      .promise(
-        markRefundedMutation.mutateAsync({
-          id: targetId,
-          data: { note: trimmed },
-        }),
-        {
-          loading: 'Đang xác nhận hoàn tiền...',
-          success: 'Đã đánh dấu hoàn tiền thành công cho khách hàng',
-          error: function (err) {
-            return safeErrorMessage(err, 'adminPayments', 'Không thể xác nhận hoàn tiền.')
-          },
-        },
-        { id: `admin-refund-${targetId}` },
-      )
-      .then(function () {
-        closeRefundModal()
-        void queryClient.invalidateQueries({ queryKey: getListPaymentTransactionsQueryKey() })
-      })
-      .catch(function () {
-        // Đã hiển thị toast lỗi qua notify.promise
-      })
   }
 
   // Tab 3: Shop Withdrawals
@@ -1019,278 +970,317 @@ export default function AdminPayments() {
           </>
         )}
 
-        {/* TAB 2: TRANSACTIONS & REFUNDS */}
+        {/* TAB 2: REFUND QUEUE & VIETQR TRANSACTIONS */}
         {activeTab === 'TRANSACTIONS' && (
-          <section className={PANEL_CLASS}>
-            <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <div className="flex items-start gap-3">
-                <span className={cn(iconChipClass(), 'h-10 w-10 rounded-2xl')}>
-                  <ArrowsLeftRight size={20} weight="bold" />
-                </span>
-                <div>
-                  <h2 className="text-lg font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]">
-                    Giao dịch VietQR &amp; Đối soát hoàn tiền
-                  </h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Theo dõi biến động giao dịch chuyển khoản và đánh dấu hoàn tiền cho các đơn hủy
-                    hoặc trả hàng.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="overflow-x-auto">
-                  <div
-                    role="tablist"
-                    aria-label="Lọc trạng thái giao dịch"
-                    className={cn(segmentedTrackClass(), 'w-max')}
-                  >
-                    {TX_STATUS_FILTERS.map(function (opt) {
-                      const active = txStatusFilter === opt.value
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={function () {
-                            setTxStatusFilter(opt.value)
-                            setTxPage(0)
-                          }}
-                          className={segmentedItemClass(active)}
-                        >
-                          {opt.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  aria-pressed={onlyPendingRefund}
-                  onClick={function () {
-                    setOnlyPendingRefund(onlyPendingRefund === false)
-                    setTxPage(0)
-                  }}
-                  className={needRefundBtnClass}
-                >
-                  <WarningCircle size={15} weight="bold" />
-                  <span>Cần hoàn tiền</span>
-                </button>
-
-                <div className="relative min-w-[220px] flex-1 sm:flex-initial">
-                  <MagnifyingGlass
-                    size={16}
-                    weight="bold"
-                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-zinc-400"
-                  />
-                  <input
-                    type="search"
-                    aria-label="Tìm kiếm giao dịch"
-                    value={txSearchInput}
-                    onChange={function (event) {
-                      setTxSearchInput(event.target.value)
-                      setTxPage(0)
-                    }}
-                    placeholder="Tìm mã GD (txnRef) hoặc mã đơn..."
-                    className={cn(INPUT_CLASS, 'py-2 pr-4 pl-9 text-xs')}
-                  />
-                </div>
+          <div className="space-y-4">
+            <div className="overflow-x-auto pb-1">
+              <div
+                role="tablist"
+                aria-label="Phân mục hoàn tiền và giao dịch"
+                className={cn(segmentedTrackClass(), 'w-max')}
+              >
+                {TX_SUB_TABS.map(function (sub) {
+                  const active = txSubTab === sub.key
+                  return (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={function () {
+                        setTxSubTab(sub.key)
+                      }}
+                      className={segmentedItemClass(active)}
+                    >
+                      {sub.label}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            {transactionsQuery.isLoading && <TableRowsSkeleton rows={5} columns={8} />}
+            {txSubTab === 'REFUND_QUEUE' && <AdminRefundRequestsTab />}
 
-            {transactionsQuery.isError && (
-              <StatePanel
-                title="Không thể tải danh sách giao dịch"
-                description={safeErrorMessage(
-                  transactionsQuery.error,
-                  'adminPayments',
-                  'Đã xảy ra lỗi khi tải danh sách giao dịch thanh toán.',
-                )}
-                action={
-                  <button
-                    type="button"
-                    onClick={function () {
-                      void transactionsQuery.refetch()
-                    }}
-                    className={cn(
-                      primaryButtonClass(),
-                      'mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold',
-                    )}
-                  >
-                    <span>Thử lại</span>
-                  </button>
-                }
-              />
-            )}
+            {txSubTab === 'VIETQR_TRANSACTIONS' && (
+              <section className={PANEL_CLASS}>
+                <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className={cn(iconChipClass(), 'h-10 w-10 rounded-2xl')}>
+                      <ArrowsLeftRight size={20} weight="bold" />
+                    </span>
+                    <div>
+                      <h2 className="text-lg font-extrabold tracking-tight text-[#17203a] dark:text-[#e2e8f0]">
+                        Giao dịch VietQR &amp; Đối soát hoàn tiền
+                      </h2>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Theo dõi biến động giao dịch chuyển khoản và đánh dấu hoàn tiền cho các đơn
+                        hủy hoặc trả hàng.
+                      </p>
+                    </div>
+                  </div>
 
-            {transactionsQuery.isLoading === false &&
-              transactionsQuery.isError === false &&
-              transactions.length === 0 && (
-                <EmptyState
-                  icon={<CreditCard size={26} weight="bold" />}
-                  title="Chưa có giao dịch thanh toán"
-                  description="Các giao dịch chuyển khoản VietQR khớp bộ lọc sẽ xuất hiện tại đây."
-                />
-              )}
-
-            {transactionsQuery.isLoading === false &&
-              transactionsQuery.isError === false &&
-              transactions.length > 0 && (
-                <>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-zinc-200/80 dark:border-white/10">
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Mã GD</th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Đơn hàng</th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Người mua</th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>
-                            Số tiền yêu cầu / Đã nhận
-                          </th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Trạng thái GD</th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>
-                            Trạng thái hoàn tiền
-                          </th>
-                          <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Thời gian</th>
-                          <th className={cn(sectionLabelClass(), 'pb-3 text-right')}>Thao tác</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-200/70 dark:divide-white/10">
-                        {transactions.map(function (tx, idx) {
-                          const rowKey = tx.id ?? `${tx.txnRef ?? 'tx'}-${idx}`
-                          const statusMeta = txStatusMeta(tx.status)
-                          const refundMeta = refundStatusMeta(tx.refundStatus)
-                          const orders = tx.orders ?? []
-                          const displayTime = tx.paidAt ?? tx.createdAt
-
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="overflow-x-auto">
+                      <div
+                        role="tablist"
+                        aria-label="Lọc trạng thái giao dịch"
+                        className={cn(segmentedTrackClass(), 'w-max')}
+                      >
+                        {TX_STATUS_FILTERS.map(function (opt) {
+                          const active = txStatusFilter === opt.value
                           return (
-                            <tr
-                              key={rowKey}
-                              className="transition hover:bg-sky-50/50 dark:hover:bg-white/5"
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={function () {
+                                setTxStatusFilter(opt.value)
+                                setTxPage(0)
+                              }}
+                              className={segmentedItemClass(active)}
                             >
-                              <td className="py-3.5 pr-4 align-top">
-                                <span className="font-mono text-xs font-bold text-[#17203a] dark:text-[#e2e8f0]">
-                                  {tx.txnRef ?? '—'}
-                                </span>
-                                {tx.bankCode !== undefined && tx.bankCode !== '' && (
-                                  <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                                    {tx.bankCode} · {tx.accountNumber ?? ''}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="py-3.5 pr-4 align-top">
-                                {orders.length === 0 && (
-                                  <span className="text-xs text-zinc-400">—</span>
-                                )}
-                                {orders.length > 0 && (
-                                  <div className="flex flex-col gap-1">
-                                    {orders.map(function (ord, ordIdx) {
-                                      return (
-                                        <div
-                                          key={ord.orderId ?? `${ord.orderCode ?? 'ord'}-${ordIdx}`}
-                                          className="text-xs"
-                                        >
-                                          <span className="font-mono font-bold text-[#17203a] dark:text-[#e2e8f0]">
-                                            #{ord.orderCode}
-                                          </span>
-                                          {ord.shopName !== undefined && ord.shopName !== '' && (
-                                            <span className="ml-1 text-zinc-500 dark:text-zinc-400">
-                                              ({ord.shopName})
-                                            </span>
-                                          )}
-                                        </div>
-                                      )
-                                    })}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 pr-4 align-top text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                                {tx.buyerEmail ?? '—'}
-                              </td>
-                              <td className="py-3.5 pr-4 align-top whitespace-nowrap tabular-nums">
-                                <p className="text-xs font-bold text-[#17203a] dark:text-[#e2e8f0]">
-                                  {formatVnd(tx.amount ?? 0)}
-                                </p>
-                                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                                  Đã nhận: {formatVnd(tx.receivedAmount ?? 0)}
-                                </p>
-                              </td>
-                              <td className="py-3.5 pr-4 align-top whitespace-nowrap">
-                                <span className={badgeClass(statusMeta.tone)}>
-                                  {statusMeta.label}
-                                </span>
-                              </td>
-                              <td className="max-w-xs py-3.5 pr-4 align-top">
-                                <div className="space-y-1">
-                                  <span className={badgeClass(refundMeta.tone)}>
-                                    {refundMeta.label}
-                                  </span>
-                                  {(tx.refundAmount ?? 0) > 0 && (
-                                    <p className="text-xs font-bold text-amber-800 tabular-nums dark:text-amber-300">
-                                      Hoàn: {formatVnd(tx.refundAmount ?? 0)}
-                                    </p>
-                                  )}
-                                  {hasText(tx.refundReason) && (
-                                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                                      {tx.refundReason}
-                                    </p>
-                                  )}
-                                  {hasText(tx.refundNote) && (
-                                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                                      Ghi chú: {tx.refundNote}
-                                    </p>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-3.5 pr-4 align-top text-xs whitespace-nowrap text-zinc-600 tabular-nums dark:text-zinc-300">
-                                {formatDateTime(displayTime)}
-                              </td>
-                              <td className="py-3.5 text-right align-top whitespace-nowrap">
-                                <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                  {tx.refundStatus === 'PENDING' && (
-                                    <button
-                                      type="button"
-                                      onClick={function () {
-                                        openRefundModal(tx)
-                                      }}
-                                      className={cn(
-                                        primaryButtonClass(),
-                                        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold',
-                                      )}
-                                    >
-                                      <CheckCircle size={15} weight="bold" />
-                                      <span>Đánh dấu đã hoàn tiền</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
+                              {opt.label}
+                            </button>
                           )
                         })}
-                      </tbody>
-                    </table>
-                  </div>
+                      </div>
+                    </div>
 
-                  <div className="mt-5 border-t border-zinc-200/80 pt-4 dark:border-white/10">
-                    <p className="text-xs font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
-                      Tổng {txTotal.toLocaleString('vi-VN')} giao dịch · Trang {txPage + 1} /{' '}
-                      {totalTxPages}
-                    </p>
-                    <Pagination
-                      page={txPage}
-                      totalPages={totalTxPages}
-                      onPage={function (nextPage) {
-                        setTxPage(nextPage)
+                    <button
+                      type="button"
+                      aria-pressed={onlyPendingRefund}
+                      onClick={function () {
+                        setOnlyPendingRefund(onlyPendingRefund === false)
+                        setTxPage(0)
                       }}
-                    />
+                      className={needRefundBtnClass}
+                    >
+                      <WarningCircle size={15} weight="bold" />
+                      <span>Cần hoàn tiền</span>
+                    </button>
+
+                    <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+                      <MagnifyingGlass
+                        size={16}
+                        weight="bold"
+                        className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-zinc-400"
+                      />
+                      <input
+                        type="search"
+                        aria-label="Tìm kiếm giao dịch"
+                        value={txSearchInput}
+                        onChange={function (event) {
+                          setTxSearchInput(event.target.value)
+                          setTxPage(0)
+                        }}
+                        placeholder="Tìm mã GD (txnRef) hoặc mã đơn..."
+                        className={cn(INPUT_CLASS, 'py-2 pr-4 pl-9 text-xs')}
+                      />
+                    </div>
                   </div>
-                </>
-              )}
-          </section>
+                </div>
+
+                {transactionsQuery.isLoading && <TableRowsSkeleton rows={5} columns={8} />}
+
+                {transactionsQuery.isError && (
+                  <StatePanel
+                    title="Không thể tải danh sách giao dịch"
+                    description={safeErrorMessage(
+                      transactionsQuery.error,
+                      'adminPayments',
+                      'Đã xảy ra lỗi khi tải danh sách giao dịch thanh toán.',
+                    )}
+                    action={
+                      <button
+                        type="button"
+                        onClick={function () {
+                          void transactionsQuery.refetch()
+                        }}
+                        className={cn(
+                          primaryButtonClass(),
+                          'mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold',
+                        )}
+                      >
+                        <span>Thử lại</span>
+                      </button>
+                    }
+                  />
+                )}
+
+                {transactionsQuery.isLoading === false &&
+                  transactionsQuery.isError === false &&
+                  transactions.length === 0 && (
+                    <EmptyState
+                      icon={<CreditCard size={26} weight="bold" />}
+                      title="Chưa có giao dịch thanh toán"
+                      description="Các giao dịch chuyển khoản VietQR khớp bộ lọc sẽ xuất hiện tại đây."
+                    />
+                  )}
+
+                {transactionsQuery.isLoading === false &&
+                  transactionsQuery.isError === false &&
+                  transactions.length > 0 && (
+                    <>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                          <thead>
+                            <tr className="border-b border-zinc-200/80 dark:border-white/10">
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Mã GD</th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Đơn hàng</th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Người mua</th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>
+                                Số tiền yêu cầu / Đã nhận
+                              </th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>
+                                Trạng thái GD
+                              </th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>
+                                Trạng thái hoàn tiền
+                              </th>
+                              <th className={cn(sectionLabelClass(), 'pr-4 pb-3')}>Thời gian</th>
+                              <th className={cn(sectionLabelClass(), 'pb-3 text-right')}>
+                                Thao tác
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-200/70 dark:divide-white/10">
+                            {transactions.map(function (tx, idx) {
+                              const rowKey = tx.id ?? `${tx.txnRef ?? 'tx'}-${idx}`
+                              const statusMeta = txStatusMeta(tx.status)
+                              const refundMeta = refundStatusMeta(tx.refundStatus)
+                              const orders = tx.orders ?? []
+                              const displayTime = tx.paidAt ?? tx.createdAt
+
+                              return (
+                                <tr
+                                  key={rowKey}
+                                  className="transition hover:bg-sky-50/50 dark:hover:bg-white/5"
+                                >
+                                  <td className="py-3.5 pr-4 align-top">
+                                    <span className="font-mono text-xs font-bold text-[#17203a] dark:text-[#e2e8f0]">
+                                      {tx.txnRef ?? '—'}
+                                    </span>
+                                    {tx.bankCode !== undefined && tx.bankCode !== '' && (
+                                      <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                        {tx.bankCode} · {tx.accountNumber ?? ''}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="py-3.5 pr-4 align-top">
+                                    {orders.length === 0 && (
+                                      <span className="text-xs text-zinc-400">—</span>
+                                    )}
+                                    {orders.length > 0 && (
+                                      <div className="flex flex-col gap-1">
+                                        {orders.map(function (ord, ordIdx) {
+                                          return (
+                                            <div
+                                              key={
+                                                ord.orderId ?? `${ord.orderCode ?? 'ord'}-${ordIdx}`
+                                              }
+                                              className="text-xs"
+                                            >
+                                              <span className="font-mono font-bold text-[#17203a] dark:text-[#e2e8f0]">
+                                                #{ord.orderCode}
+                                              </span>
+                                              {ord.shopName !== undefined &&
+                                                ord.shopName !== '' && (
+                                                  <span className="ml-1 text-zinc-500 dark:text-zinc-400">
+                                                    ({ord.shopName})
+                                                  </span>
+                                                )}
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-3.5 pr-4 align-top text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                                    {tx.buyerEmail ?? '—'}
+                                  </td>
+                                  <td className="py-3.5 pr-4 align-top whitespace-nowrap tabular-nums">
+                                    <p className="text-xs font-bold text-[#17203a] dark:text-[#e2e8f0]">
+                                      {formatVnd(tx.amount ?? 0)}
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                      Đã nhận: {formatVnd(tx.receivedAmount ?? 0)}
+                                    </p>
+                                  </td>
+                                  <td className="py-3.5 pr-4 align-top whitespace-nowrap">
+                                    <span className={badgeClass(statusMeta.tone)}>
+                                      {statusMeta.label}
+                                    </span>
+                                  </td>
+                                  <td className="max-w-xs py-3.5 pr-4 align-top">
+                                    <div className="space-y-1">
+                                      <span className={badgeClass(refundMeta.tone)}>
+                                        {refundMeta.label}
+                                      </span>
+                                      {(tx.refundAmount ?? 0) > 0 && (
+                                        <p className="text-xs font-bold text-amber-800 tabular-nums dark:text-amber-300">
+                                          Hoàn: {formatVnd(tx.refundAmount ?? 0)}
+                                        </p>
+                                      )}
+                                      {tx.refundReason !== undefined && tx.refundReason !== '' && (
+                                        <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                                          {tx.refundReason}
+                                        </p>
+                                      )}
+                                      {tx.refundNote !== undefined && tx.refundNote !== '' && (
+                                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                                          Ghi chú: {tx.refundNote}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="py-3.5 pr-4 align-top text-xs whitespace-nowrap text-zinc-600 tabular-nums dark:text-zinc-300">
+                                    {formatDateTime(displayTime)}
+                                  </td>
+                                  <td className="py-3.5 text-right align-top whitespace-nowrap">
+                                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                      {tx.refundStatus === 'PENDING' && (
+                                        <button
+                                          type="button"
+                                          onClick={function () {
+                                            setTxSubTab('REFUND_QUEUE')
+                                          }}
+                                          className={cn(
+                                            secondaryButtonClass(),
+                                            'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold',
+                                          )}
+                                        >
+                                          <ArrowsLeftRight size={14} weight="bold" />
+                                          <span>Duyệt tại hàng đợi hoàn ví</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="mt-5 border-t border-zinc-200/80 pt-4 dark:border-white/10">
+                        <p className="text-xs font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
+                          Tổng {txTotal.toLocaleString('vi-VN')} giao dịch · Trang {txPage + 1} /{' '}
+                          {totalTxPages}
+                        </p>
+                        <Pagination
+                          page={txPage}
+                          totalPages={totalTxPages}
+                          onPage={function (nextPage) {
+                            setTxPage(nextPage)
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
+              </section>
+            )}
+          </div>
         )}
 
         {/* TAB 3: SHOP WITHDRAWALS */}
@@ -1434,7 +1424,10 @@ export default function AdminPayments() {
                                   <div className="inline-flex items-center justify-end gap-2">
                                     <button
                                       type="button"
-                                      disabled={withdrawalActionPending}
+                                      disabled={
+                                        approveWithdrawalMutation.isPending ||
+                                        rejectWithdrawalMutation.isPending
+                                      }
                                       onClick={function () {
                                         setWithdrawalAction({ kind: 'approve', withdrawal: wd })
                                       }}
@@ -1445,7 +1438,10 @@ export default function AdminPayments() {
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={withdrawalActionPending}
+                                      disabled={
+                                        approveWithdrawalMutation.isPending ||
+                                        rejectWithdrawalMutation.isPending
+                                      }
                                       onClick={function () {
                                         setWithdrawalAction({ kind: 'reject', withdrawal: wd })
                                       }}
@@ -1481,6 +1477,9 @@ export default function AdminPayments() {
               )}
           </section>
         )}
+
+        {/* TAB 4: BUYER WITHDRAWALS */}
+        {activeTab === 'BUYER_WITHDRAWALS' && <AdminBuyerWithdrawalsTab />}
       </div>
 
       {/* Xác nhận duyệt / từ chối lệnh rút tiền: tiền thật, không cho bấm 1 phát là xong */}
@@ -1514,81 +1513,6 @@ export default function AdminPayments() {
             handleRejectWithdrawal(withdrawalAction.withdrawal.id)
           }}
         />
-      )}
-
-      {/* Modal xác nhận hoàn tiền */}
-      {refundTarget !== null && (
-        <Modal
-          title="Xác nhận đã hoàn tiền cho khách"
-          onClose={closeRefundModal}
-          closeOnBackdrop={markRefundedMutation.isPending === false}
-        >
-          <form onSubmit={handleConfirmRefund} className="mt-4 space-y-4">
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
-              <p className="font-bold text-amber-900 dark:text-amber-200">
-                Mã giao dịch: <span className="font-mono">{refundTarget.txnRef}</span>
-              </p>
-              <p className="mt-1 font-extrabold text-amber-800 tabular-nums dark:text-amber-300">
-                Số tiền hoàn: {formatVnd(refundTarget.refundAmount ?? refundTarget.amount ?? 0)}
-              </p>
-              {hasText(refundTarget.refundReason) && (
-                <p className="mt-1 text-amber-800/90 dark:text-amber-300/90">
-                  Lý do: {refundTarget.refundReason}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="refund-note-input" className={LABEL_CLASS}>
-                Ghi chú đối soát hoàn tiền
-              </label>
-              <textarea
-                id="refund-note-input"
-                rows={3}
-                maxLength={500}
-                value={refundNote}
-                onChange={function (event) {
-                  setRefundNote(event.target.value)
-                  if (refundNoteError !== null) {
-                    setRefundNoteError(null)
-                  }
-                }}
-                placeholder="Nhập mã giao dịch ngân hàng, số tài khoản nhận hoàn hoặc ghi chú đối soát (5–500 ký tự)..."
-                className={TEXTAREA_CLASS}
-              />
-              {refundNoteError !== null && (
-                <p
-                  role="alert"
-                  className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
-                >
-                  {refundNoteError}
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={closeRefundModal}
-                disabled={markRefundedMutation.isPending}
-                className={secondaryButtonClass()}
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={markRefundedMutation.isPending}
-                className={cn(
-                  primaryButtonClass(),
-                  'inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50',
-                )}
-              >
-                <CheckCircle size={16} weight="bold" />
-                <span>Xác nhận đã hoàn tiền</span>
-              </button>
-            </div>
-          </form>
-        </Modal>
       )}
     </AdminShell>
   )

@@ -187,8 +187,16 @@ export default function SellerReturnsTab({ shopId, shopPickupAddress = '' }: Pro
     if (approveTarget === null) {
       return
     }
+    const matchedOrder = orderById.get(approveTarget.orderId)
+    const maxRefund = matchedOrder?.total ?? matchedOrder?.subtotal ?? 0
     if (refundAmount < 0) {
       notify.warning('Số tiền hoàn không được âm.')
+      return
+    }
+    if (maxRefund > 0 && refundAmount > maxRefund) {
+      notify.warning(
+        `Số tiền hoàn không được vượt quá tổng tiền khách đã trả (${formatVnd(maxRefund)}).`,
+      )
       return
     }
     if (returnAddress.trim() === '') {
@@ -483,7 +491,14 @@ export default function SellerReturnsTab({ shopId, shopPickupAddress = '' }: Pro
                 id="returnResolutionSelect"
                 value={resolution}
                 onChange={function (e) {
-                  setResolution(e.target.value)
+                  const nextRes = e.target.value
+                  setResolution(nextRes)
+                  const matchedOrder = orderById.get(approveTarget.orderId)
+                  if (nextRes === 'EXCHANGE') {
+                    setRefundAmount(0)
+                  } else if (nextRes === 'REFUND' && matchedOrder !== undefined) {
+                    setRefundAmount(matchedOrder.total ?? matchedOrder.subtotal ?? 0)
+                  }
                 }}
                 className="mt-1.5 w-full rounded-full border border-zinc-300 bg-white/85 px-4 py-2.5 text-xs outline-none focus:border-blue-600 dark:border-white/15 dark:bg-[#0a0f1e] dark:text-white"
               >
@@ -511,6 +526,14 @@ export default function SellerReturnsTab({ shopId, shopPickupAddress = '' }: Pro
                 placeholder="Nhập số tiền hoàn theo giá trị đơn hàng"
                 className={cn(INPUT_CLASS, 'mt-1.5 text-xs font-bold tabular-nums')}
               />
+              {orderById.get(approveTarget.orderId)?.total !== undefined && (
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Tổng tiền khách đã trả (tối đa hoàn):{' '}
+                  <strong className="font-bold text-[#17203a] tabular-nums dark:text-zinc-200">
+                    {formatVnd(orderById.get(approveTarget.orderId)?.total ?? 0)}
+                  </strong>
+                </p>
+              )}
             </div>
 
             <div>

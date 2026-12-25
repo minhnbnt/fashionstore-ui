@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Bank, CaretDown, Check, MagnifyingGlass, X } from '@phosphor-icons/react'
 
+import { popOverlay, pushOverlay } from '@/components/ui/overlayStack'
 import { PLACEHOLDER_IMAGE } from '@/lib/api/apiAdapters'
 import { filterBanks } from '@/lib/shop/bankSearch'
 
@@ -63,8 +64,12 @@ export default function BankSearchSelector({
     }
   }, [isOpen])
 
-  // Close on outside click or Escape key
+  // Close on outside click or Escape key (register on overlayStack so Modal doesn't also close)
   useEffect(() => {
+    if (!isOpen) {
+      return
+    }
+    const token = pushOverlay()
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false)
@@ -72,16 +77,17 @@ export default function BankSearchSelector({
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
         setIsOpen(false)
       }
     }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
-      document.addEventListener('keydown', handleKeyDown)
-    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown, true)
     return () => {
+      popOverlay(token)
       document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isOpen])
 
@@ -161,7 +167,7 @@ export default function BankSearchSelector({
 
       {/* Dropdown Menu with Search */}
       {isOpen && (
-        <div className="absolute z-40 mt-1 max-h-72 w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-white/15 dark:bg-[#0a0f1e]">
+        <div className="absolute z-50 mt-1 max-h-72 w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-white/15 dark:bg-[#0a0f1e]">
           {/* Search Box */}
           <div className="border-b border-zinc-100 p-2 dark:border-white/10">
             <div className="relative">

@@ -22,6 +22,10 @@ vi.mock('@generated/endpoints/admin-payments/admin-payments', () => ({
   getListPaymentGatewaysQueryKey: vi.fn(() => ['/api/admin/payment-gateways'] as const),
   getListPaymentTransactionsQueryKey: vi.fn(() => ['/api/admin/payments/transactions'] as const),
   getListAdminWithdrawalsQueryKey: vi.fn(() => ['/api/admin/payments/withdrawals'] as const),
+  getListRefundRequestsQueryKey: vi.fn(() => ['/api/admin/payments/refund-requests'] as const),
+  getListAdminBuyerWithdrawalsQueryKey: vi.fn(
+    () => ['/api/admin/payments/buyer-withdrawals'] as const,
+  ),
   useListPaymentGateways: vi.fn(),
   useUpdatePaymentGateway: vi.fn(),
   useListPaymentTransactions: vi.fn(),
@@ -29,6 +33,12 @@ vi.mock('@generated/endpoints/admin-payments/admin-payments', () => ({
   useListAdminWithdrawals: vi.fn(),
   useApproveWithdrawal: vi.fn(),
   useRejectWithdrawal: vi.fn(),
+  useListRefundRequests: vi.fn(),
+  useApproveRefundRequest: vi.fn(),
+  useRejectRefundRequest: vi.fn(),
+  useListAdminBuyerWithdrawals: vi.fn(),
+  useApproveBuyerWithdrawal: vi.fn(),
+  useRejectBuyerWithdrawal: vi.fn(),
 }))
 
 vi.mock('@generated/endpoints/banks/banks', () => ({
@@ -90,11 +100,17 @@ vi.mock('@/lib/notifications', () => ({
 }))
 
 import {
+  useApproveBuyerWithdrawal,
+  useApproveRefundRequest,
   useApproveWithdrawal,
+  useListAdminBuyerWithdrawals,
   useListAdminWithdrawals,
   useListPaymentGateways,
   useListPaymentTransactions,
+  useListRefundRequests,
   useMarkTransactionRefunded,
+  useRejectBuyerWithdrawal,
+  useRejectRefundRequest,
   useRejectWithdrawal,
   useUpdatePaymentGateway,
 } from '@generated/endpoints/admin-payments/admin-payments'
@@ -381,6 +397,48 @@ describe('AdminPayments', () => {
       mutateAsync: rejectWithdrawalMutateAsync,
       isPending: false,
     } as unknown as ReturnType<typeof useRejectWithdrawal>)
+
+    vi.mocked(useListRefundRequests).mockReturnValue({
+      data: {
+        status: 200,
+        data: { items: [], total: 0, page: 0, size: 15 },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useListRefundRequests>)
+
+    vi.mocked(useApproveRefundRequest).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useApproveRefundRequest>)
+
+    vi.mocked(useRejectRefundRequest).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useRejectRefundRequest>)
+
+    vi.mocked(useListAdminBuyerWithdrawals).mockReturnValue({
+      data: {
+        status: 200,
+        data: { items: [], total: 0, page: 0, size: 15 },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useListAdminBuyerWithdrawals>)
+
+    vi.mocked(useApproveBuyerWithdrawal).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useApproveBuyerWithdrawal>)
+
+    vi.mocked(useRejectBuyerWithdrawal).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useRejectBuyerWithdrawal>)
   })
 
   afterEach(function () {
@@ -444,7 +502,8 @@ describe('AdminPayments', () => {
   it('hiển thị danh sách giao dịch, hỗ trợ đánh dấu hoàn tiền và không có nút giả lập nhận tiền', async function () {
     renderPage()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Hoàn tiền về ví & Giao dịch' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch VietQR' }))
 
     expect(screen.getAllByText('NET261126ABCD').length).toBeGreaterThan(0)
     expect(screen.getAllByText('NET261126RFND').length).toBeGreaterThan(0)
@@ -463,37 +522,15 @@ describe('AdminPayments', () => {
       }),
     )
 
-    const markRefundBtns = screen.getAllByRole('button', { name: 'Đánh dấu đã hoàn tiền' })
-    expect(markRefundBtns.length).toBeGreaterThan(0)
-    fireEvent.click(markRefundBtns[0])
-
-    expect(screen.getByRole('heading', { name: 'Xác nhận đã hoàn tiền cho khách' })).toBeTruthy()
-
-    const noteTextarea = screen.getByLabelText('Ghi chú đối soát hoàn tiền')
-    fireEvent.change(noteTextarea, { target: { value: '123' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }))
-
-    expect(mockNotifyWarning).toHaveBeenCalled()
-    expect(markRefundedMutateAsync).not.toHaveBeenCalled()
-
-    fireEvent.change(noteTextarea, {
-      target: { value: 'Đã chuyển khoản hoàn tiền qua Vietcombank mã GD 889900' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }))
-
-    await waitFor(function () {
-      expect(markRefundedMutateAsync).toHaveBeenCalledTimes(1)
-    })
-
-    expect(markRefundedMutateAsync).toHaveBeenCalledWith({
-      id: 'tx-2',
-      data: {
-        note: 'Đã chuyển khoản hoàn tiền qua Vietcombank mã GD 889900',
-      },
-    })
-
-    expect(screen.queryByRole('button', { name: 'Giả lập nhận tiền' })).toBeNull()
+    const queueLinks = screen.getAllByRole('button', { name: 'Duyệt tại hàng đợi hoàn ví' })
+    expect(queueLinks.length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Đánh dấu đã hoàn tiền' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Xác nhận nhận tiền' })).toBeNull()
+
+    fireEvent.click(queueLinks[0])
+    expect(
+      screen.getByRole('tab', { name: 'Hàng đợi hoàn tiền về ví' }).getAttribute('aria-selected'),
+    ).toBe('true')
   })
 
   it('hiển thị danh sách yêu cầu rút tiền của Shop và hỗ trợ Duyệt đã chuyển khoản hoặc Từ chối', async function () {
@@ -561,12 +598,15 @@ describe('AdminPayments', () => {
 
     expect(screen.queryByText('Chế độ sandbox')).toBeNull()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch & Hoàn tiền' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Hoàn tiền về ví & Giao dịch' }))
     expect(screen.queryByRole('button', { name: 'Giả lập nhận tiền' })).toBeNull()
   })
 
   it('chỉ gọi API tìm giao dịch sau khi admin ngừng gõ', async function () {
     renderPage('/admin/payments?tab=transactions')
+
+    // Ô tìm kiếm nằm trong sub-tab Giao dịch VietQR.
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch VietQR' }))
 
     fireEvent.change(screen.getByLabelText('Tìm kiếm giao dịch'), {
       target: { value: 'NET261126' },

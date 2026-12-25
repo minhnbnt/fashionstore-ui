@@ -276,4 +276,26 @@ describe('OrderDetail (1.4.5 + 1.4.6)', () => {
     expect(retryVietQrMutate).toHaveBeenCalledWith({ id: 'o-awaiting' }, expect.anything())
     expect(screen.getByText('qr-page:NET1122334455')).toBeTruthy()
   })
+
+  it('đơn REFUNDED hiển thị dòng hoàn tiền trung tính, không khẳng định tiền về Ví (còn có hoàn cũ qua ngân hàng)', async () => {
+    orderState.value = {
+      id: 'o-refunded',
+      code: 'ORD-REFUND-1',
+      shopId: 's-1',
+      shopName: 'Boutique',
+      status: 'COMPLETED',
+      paymentMethod: 'VIETQR',
+      paymentStatus: 'REFUNDED',
+      total: 420000,
+      items: [],
+      createdAt: '2026-11-26T08:00:00Z',
+    }
+    returnsState.list = []
+    trackingState.list = []
+
+    renderDetail('o-refunded')
+
+    expect(screen.getByText('Đã hoàn tiền →')).toBeTruthy()
+    expect(screen.queryByText('Đã hoàn tiền về Ví của tôi →')).toBeNull()
+  })
 })

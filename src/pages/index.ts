@@ -13,6 +13,7 @@ export const NotFound = lazy(() => import('./NotFound'))
 // Account
 export const Account = lazy(() => import('./account/Account'))
 export const Addresses = lazy(() => import('./account/Addresses'))
+export const Wallet = lazy(() => import('./account/Wallet'))
 export const Login = lazy(() => import('./account/Login'))
 export const ResetPassword = lazy(() => import('./account/ResetPassword'))
 export const AuthCallback = lazy(() => import('./account/AuthCallback'))
