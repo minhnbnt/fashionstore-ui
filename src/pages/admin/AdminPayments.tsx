@@ -1222,7 +1222,12 @@ export default function AdminPayments() {
                                       </span>
                                       {(tx.refundAmount ?? 0) > 0 && (
                                         <p className="text-xs font-bold text-amber-800 tabular-nums dark:text-amber-300">
-                                          Hoàn: {formatVnd(tx.refundAmount ?? 0)}
+                                          Chờ hoàn: {formatVnd(tx.refundAmount ?? 0)}
+                                        </p>
+                                      )}
+                                      {(tx.refundedAmount ?? 0) > 0 && (
+                                        <p className="text-xs font-bold text-emerald-700 tabular-nums dark:text-emerald-300">
+                                          Đã hoàn: {formatVnd(tx.refundedAmount ?? 0)}
                                         </p>
                                       )}
                                       {tx.refundReason !== undefined && tx.refundReason !== '' && (

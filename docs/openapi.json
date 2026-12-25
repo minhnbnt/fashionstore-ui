@@ -35661,7 +35661,12 @@
           "refundAmount": {
             "type": "integer",
             "format": "int64",
-            "description": "Số tiền cần hoàn hoặc đã hoàn (VND)"
+            "description": "Số tiền cần hoàn đang chờ xử lý (VND)"
+          },
+          "refundedAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số tiền đã hoàn thực tế lũy kế (VND)"
           },
           "refundReason": {
             "type": "string",

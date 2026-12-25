@@ -103,6 +103,7 @@ export default function VietQrPayment() {
   const refundedAmount = session.refundedAmount ?? 0
   const remainingAmount =
     session.remainingAmount ?? Math.max(0, amount - Math.max(0, receivedAmount - refundedAmount))
+  const transferAmount = session.status === 'UNDERPAID' ? remainingAmount : amount
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-24 pb-16">
@@ -367,16 +368,18 @@ export default function VietQrPayment() {
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200/80 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5">
                     <div>
                       <span className="block text-zinc-500 dark:text-zinc-400">
-                        Số tiền cần chuyển
+                        {session.status === 'UNDERPAID'
+                          ? 'Số tiền còn thiếu cần chuyển'
+                          : 'Số tiền cần chuyển'}
                       </span>
                       <span className="text-base font-extrabold text-blue-700 tabular-nums dark:text-sky-300">
-                        {formatVnd(amount)}
+                        {formatVnd(transferAmount)}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={function () {
-                        void handleCopy('số tiền', String(amount))
+                        void handleCopy('số tiền', String(transferAmount))
                       }}
                       className={cn(
                         'inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs font-bold text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:bg-white/10 dark:text-zinc-200',
