@@ -152,6 +152,39 @@ describe('runDirectTryOn', function () {
     expect(output.objectUrl).toMatch(/^blob:/)
   })
 
+  it('có extraRequest thì đưa vào FormData (đã trim); rỗng/toàn khoảng trắng hoặc không gửi thì FormData không có field', async function () {
+    stubSession('test-jwt')
+    const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async function (
+      url: string,
+    ) {
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(new Blob(['result'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    })
+    vi.stubGlobal('fetch', mockFetch)
+
+    await runDirectTryOn(makeInput({ extraRequest: '  giữ nguyên quần jean  ' }))
+    const formWithValue = mockFetch.mock.calls[0]?.[1]?.body as FormData
+    expect(formWithValue.get('extraRequest')).toBe('giữ nguyên quần jean')
+
+    await runDirectTryOn(makeInput({ extraRequest: '   ' }))
+    const formWithWhitespace = mockFetch.mock.calls[2]?.[1]?.body as FormData
+    expect(formWithWhitespace.get('extraRequest')).toBeNull()
+
+    await runDirectTryOn(makeInput())
+    const formWithoutField = mockFetch.mock.calls[4]?.[1]?.body as FormData
+    expect(formWithoutField.get('extraRequest')).toBeNull()
+  })
+
   it('không có onStatus thì vẫn chạy trọn vẹn luồng mà không lỗi', async function () {
     stubSession('test-jwt')
     const mockFetch = vi.fn(async function (url: string) {

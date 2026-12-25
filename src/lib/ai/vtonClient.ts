@@ -17,6 +17,7 @@ export interface DirectTryOnInput {
   personFile: File
   garmentImageUrl: string
   mode: TryOnMode
+  extraRequest?: string
   onStatus?: (status: TryOnStatus) => void
 }
 
@@ -85,7 +86,8 @@ function resultUrlFrom(payload: unknown): string | null {
 }
 
 /** Tạo ảnh thử đồ qua route POST /api/try-on của ai-backend (JWT ở middleware /api).
- *  Frontend chỉ gửi File ảnh người + link garment + mode; prompt do backend sinh. */
+ *  Frontend chỉ gửi File ảnh người + link garment + mode (+ chỉ dẫn thêm tuỳ chọn);
+ *  prompt do backend ghép từ mode và chỉ dẫn. */
 export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTryOnResult> {
   const { data } = await getAuthClient().getSession()
   const token = data.session?.access_token
@@ -102,6 +104,10 @@ export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTry
   form.append('person', input.personFile)
   form.append('garmentUrl', input.garmentImageUrl)
   form.append('mode', input.mode)
+  const extraRequest = input.extraRequest?.trim() ?? ''
+  if (extraRequest !== '') {
+    form.append('extraRequest', extraRequest)
+  }
 
   input.onStatus?.(generatingStatus())
 

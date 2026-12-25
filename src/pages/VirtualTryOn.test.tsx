@@ -290,6 +290,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArg.personFile).toBe(personFile)
     expect(callArg.garmentImageUrl).toBe('https://assets.test/garment-p1.png')
     expect(callArg.mode).toBe('top')
+    expect(callArg.extraRequest).toBeUndefined()
     expect(typeof callArg.onStatus).toBe('function')
 
     const resultImg = (await screen.findByAltText('Ảnh kết quả mặc thử')) as HTMLImageElement
@@ -319,6 +320,25 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
     const ctaAfterReset = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
     expect(ctaAfterReset.disabled).toBe(true)
+  })
+
+  it('nhập chỉ dẫn thêm vào ô tuỳ chọn → gửi kèm extraRequest cho runTryOn', async function () {
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-res',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    expect(screen.getByText('Chỉ dẫn thêm (không bắt buộc)')).toBeTruthy()
+    await user.type(screen.getByLabelText('Chỉ dẫn thêm (không bắt buộc)'), 'giữ nguyên quần jean')
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(runTryOnMock).toHaveBeenCalledTimes(1)
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.extraRequest).toBe('giữ nguyên quần jean')
+    expect(callArg.mode).toBe('top')
   })
 
   it('khi sản phẩm có nhiều ảnh Garment → hiển thị danh sách mẫu trang phục và gửi đúng garmentImageUrl của mẫu đã chọn cho runTryOn', async function () {
