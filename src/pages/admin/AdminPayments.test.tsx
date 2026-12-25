@@ -593,6 +593,19 @@ describe('AdminPayments', () => {
     expect(screen.getAllByText('Atelier Saigon').length).toBeGreaterThan(0)
   })
 
+  it('bấm tab "Rút tiền Khách hàng" thì ở lại tab đó, không bật về tab đầu tiên', async function () {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rút tiền Khách hàng' }))
+
+    const buyerTab = screen.getByRole('tab', { name: 'Rút tiền Khách hàng' })
+    expect(buyerTab.getAttribute('aria-selected')).toBe('true')
+    await waitFor(function () {
+      expect(screen.getByText('Yêu cầu rút tiền của Khách hàng')).toBeTruthy()
+    })
+    expect(screen.queryByRole('heading', { name: 'Cổng thanh toán' })).toBeNull()
+  })
+
   it('không hiện nhãn sandbox và nút giả lập kể cả khi cổng VietQR còn sandboxMode', function () {
     renderPage()
 
