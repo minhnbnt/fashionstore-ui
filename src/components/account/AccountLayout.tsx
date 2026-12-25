@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 
-import { ChatCircleDots, Heart, MapPin, Package, UserCircle } from '@phosphor-icons/react'
+import {
+  ChatCircleDots,
+  Heart,
+  MapPin,
+  Package,
+  UserCircle,
+  Wallet as WalletIcon,
+} from '@phosphor-icons/react'
 
 import Breadcrumb, { type BreadcrumbItem } from '@/components/ui/Breadcrumb'
 import { cn, FOCUS_RING_CLASS, PANEL_CLASS, sidebarItemClass } from '@/lib/ui/styles'
@@ -16,6 +23,7 @@ interface AccountNavItem {
 const ACCOUNT_NAV_ITEMS: readonly AccountNavItem[] = [
   { to: '/account', label: 'Hồ sơ & Gian hàng', end: true, icon: UserCircle },
   { to: '/account/orders', label: 'Đơn hàng của tôi', icon: Package },
+  { to: '/account/wallet', label: 'Ví của tôi', icon: WalletIcon },
   { to: '/account/addresses', label: 'Sổ địa chỉ', icon: MapPin },
   { to: '/wishlist', label: 'Sản phẩm yêu thích', icon: Heart },
   { to: '/messages', label: 'Tin nhắn', icon: ChatCircleDots },

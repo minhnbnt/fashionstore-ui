@@ -645,10 +645,28 @@ export default function OrderDetail() {
                 </span>
               </div>
               {Boolean(order.paymentStatus) && (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Thanh toán: {order.paymentMethod ?? 'COD'} —{' '}
-                  {paymentStatusLabel(order.paymentStatus)}
-                </p>
+                <div className="space-y-1.5">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Thanh toán: {order.paymentMethod ?? 'COD'} —{' '}
+                    {paymentStatusLabel(order.paymentStatus)}
+                  </p>
+                  {order.paymentStatus === 'REFUND_PENDING' && (
+                    <Link
+                      to="/account/wallet"
+                      className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
+                    >
+                      Khoản hoàn tiền đang chờ Admin duyệt về Ví của tôi →
+                    </Link>
+                  )}
+                  {order.paymentStatus === 'REFUNDED' && (
+                    <Link
+                      to="/account/wallet"
+                      className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
+                    >
+                      Đã hoàn tiền về Ví của tôi →
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
           </section>

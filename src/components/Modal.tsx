@@ -17,6 +17,7 @@ export default function Modal(props: {
   onClose: () => void
   widthClass?: string
   closeOnBackdrop?: boolean
+  allowOverflow?: boolean
   children: ReactNode
 }) {
   const titleId = useId()
@@ -104,7 +105,8 @@ export default function Modal(props: {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'static z-10 max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain rounded-3xl border border-zinc-200/80 bg-white p-6 text-[#17203a] shadow-2xl outline-none dark:border-white/10 dark:bg-[#11182a] dark:text-[#e2e8f0]',
+          'static z-10 max-h-[calc(100dvh-2rem)] w-full overscroll-contain rounded-3xl border border-zinc-200/80 bg-white p-6 text-[#17203a] shadow-2xl outline-none dark:border-white/10 dark:bg-[#11182a] dark:text-[#e2e8f0]',
+          props.allowOverflow === true ? 'overflow-visible' : 'overflow-y-auto',
           props.widthClass ?? 'max-w-lg',
         )}
       >

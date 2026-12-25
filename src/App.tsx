@@ -44,6 +44,7 @@ import {
   StaticPage,
   VietQrPayment,
   VirtualTryOn,
+  Wallet,
   Wishlist,
 } from './pages'
 
@@ -155,6 +156,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <OrderDetail />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/account/wallet"
+              element={
+                <RequireAuth>
+                  <Wallet />
                 </RequireAuth>
               }
             />
