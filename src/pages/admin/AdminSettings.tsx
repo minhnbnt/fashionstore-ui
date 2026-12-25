@@ -47,6 +47,9 @@ import type { UpdateSettingsRequest } from '@generated/model/updateSettingsReque
 
 const AUDIT_PAGE_SIZE = 15
 
+/** ten@tenmien: có phần trước @, có tên miền, không khoảng trắng. */
+const SUPPORT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 type EntityFilterValue = 'ALL' | ListConfigAuditEntity
 
 const ENTITY_FILTERS: { value: EntityFilterValue; label: string }[] = [
@@ -56,6 +59,7 @@ const ENTITY_FILTERS: { value: EntityFilterValue; label: string }[] = [
   { value: ListConfigAuditEntity.SHIPPING_RATE, label: 'Biểu phí vận chuyển' },
   { value: ListConfigAuditEntity.PAYMENT_GATEWAY, label: 'Cổng thanh toán' },
   { value: ListConfigAuditEntity.PAYMENT_TRANSACTION, label: 'Giao dịch thanh toán' },
+  { value: ListConfigAuditEntity.VOUCHER, label: 'Mã giảm giá' },
 ]
 
 interface SettingsFormState {
@@ -180,6 +184,9 @@ function entityLabel(entity: string | undefined): string {
   if (entity === ListConfigAuditEntity.PAYMENT_TRANSACTION) {
     return 'Giao dịch thanh toán'
   }
+  if (entity === ListConfigAuditEntity.VOUCHER) {
+    return 'Mã giảm giá'
+  }
   if (entity !== undefined && entity !== '') {
     return entity
   }
@@ -195,6 +202,18 @@ function actionLabel(action: string | undefined): string {
   }
   if (action === 'DELETE') {
     return 'Xóa'
+  }
+  if (action === 'ADMIN_VOUCHER_CREATE') {
+    return 'Tạo mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_UPDATE') {
+    return 'Sửa mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_STATUS') {
+    return 'Bật/tắt mã giảm giá sàn'
+  }
+  if (action === 'ADMIN_VOUCHER_DELETE') {
+    return 'Xóa mã giảm giá sàn'
   }
   if (action !== undefined && action !== '') {
     return action
@@ -352,8 +371,9 @@ export default function AdminSettings() {
     }
 
     const trimmedEmail = form.supportEmail.trim()
-    if (trimmedEmail !== '' && trimmedEmail.includes('@') === false) {
-      const msg = 'Vui lòng nhập địa chỉ email có chứa ký tự @ hoặc để trống.'
+    // Khớp với @Email ở backend: cần cả phần trước @ và tên miền, nếu không server trả 400 chung chung.
+    if (trimmedEmail !== '' && SUPPORT_EMAIL_PATTERN.test(trimmedEmail) === false) {
+      const msg = 'Vui lòng nhập email đúng dạng ten@tenmien.vn hoặc để trống.'
       setFieldErrors({ supportEmail: msg })
       notify.warning('Email hỗ trợ không hợp lệ', msg)
       return
@@ -491,7 +511,7 @@ export default function AdminSettings() {
   return (
     <AdminShell
       title="Cấu hình hệ thống"
-      description="Quản lý thông tin sàn DHMQ, chính sách vận chuyển, thời hạn đơn hàng và giới hạn thanh toán COD."
+      description="Quản lý thông tin sàn Nét, chính sách vận chuyển, thời hạn đơn hàng và giới hạn thanh toán COD."
       actions={
         <>
           <button
@@ -579,7 +599,7 @@ export default function AdminSettings() {
                     onChange={function (event) {
                       updateField('siteName', event.target.value)
                     }}
-                    placeholder="DHMQ"
+                    placeholder="Nét"
                     className={fieldInputClass(fieldErrors.siteName !== undefined)}
                   />
                   {fieldErrors.siteName !== undefined && (
@@ -621,7 +641,7 @@ export default function AdminSettings() {
                     onChange={function (event) {
                       updateField('supportEmail', event.target.value)
                     }}
-                    placeholder="support@dhmq.vn"
+                    placeholder="support@net.vn"
                     className={fieldInputClass(fieldErrors.supportEmail !== undefined)}
                   />
                   {fieldErrors.supportEmail !== undefined && (

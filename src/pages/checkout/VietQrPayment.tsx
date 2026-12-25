@@ -32,7 +32,7 @@ import { cn, FOCUS_RING_CLASS } from '@/lib/ui/styles'
 import type { VietQrSessionResponse } from '@generated/model/vietQrSessionResponse'
 
 function resolveRefetchInterval(status: string | undefined): number | false {
-  if (status === 'PENDING') {
+  if (status === 'PENDING' || status === 'UNDERPAID') {
     return 3000
   }
   return false
@@ -100,6 +100,7 @@ export default function VietQrPayment() {
   const orders = session.orders ?? []
   const amount = session.amount ?? 0
   const receivedAmount = session.receivedAmount ?? 0
+  const remainingAmount = Math.max(0, amount - receivedAmount)
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-24 pb-16">
@@ -218,9 +219,15 @@ export default function VietQrPayment() {
                     {formatVnd(receivedAmount)}
                   </strong>{' '}
                   / Cần thanh toán{' '}
-                  <strong className="font-extrabold tabular-nums">{formatVnd(amount)}</strong>.
-                  Khoản tiền đã chuyển đã được đánh dấu chờ hoàn tiền (REFUND_PENDING). Vui lòng vào
-                  chi tiết đơn hàng để tạo mã QR thanh toán lại hoặc liên hệ bộ phận hỗ trợ.
+                  <strong className="font-extrabold tabular-nums">{formatVnd(amount)}</strong>. Còn
+                  thiếu{' '}
+                  <strong className="font-extrabold tabular-nums">
+                    {formatVnd(remainingAmount)}
+                  </strong>
+                  . Bạn có thể chuyển bù đúng số tiền còn thiếu với nội dung{' '}
+                  <span className="font-mono font-bold">{session.txnRef}</span> trước khi hết hạn để
+                  hệ thống tự động xác nhận, hoặc vào chi tiết đơn hàng để tạo mã QR thanh toán lại
+                  (khoản đã chuyển đang chờ hoàn tiền REFUND_PENDING).
                 </p>
               </div>
             </div>

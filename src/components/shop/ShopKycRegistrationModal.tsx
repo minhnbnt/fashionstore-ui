@@ -938,7 +938,7 @@ export default function ShopKycRegistrationModal({
                   type="text"
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="VD: DHMQ Boutique, Thời Trang GenZ, An Fashion..."
+                  placeholder="VD: Nét Boutique, Thời Trang GenZ, An Fashion..."
                   className={`${INPUT_BASE} font-medium`}
                 />
               </div>
@@ -1732,7 +1732,7 @@ export default function ShopKycRegistrationModal({
                     className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-600 dark:border-white/15 dark:bg-white/10"
                   />
                   <span>
-                    Tôi đồng ý để sàn DHMQ lưu trữ dữ liệu định danh eKYC và cung cấp số liệu doanh
+                    Tôi đồng ý để sàn Nét lưu trữ dữ liệu định danh eKYC và cung cấp số liệu doanh
                     thu cho Cơ quan Thuế theo quy định TMĐT Việt Nam.
                   </span>
                 </label>

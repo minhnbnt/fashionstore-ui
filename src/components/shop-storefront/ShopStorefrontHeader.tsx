@@ -135,7 +135,7 @@ export default function ShopStorefrontHeader({
           {isMall && (
             <span className="flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold tracking-wider text-white uppercase shadow-md">
               <ShieldCheck size={16} weight="fill" />
-              DHMQ Mall
+              Nét Mall
             </span>
           )}
           {!isMall && (

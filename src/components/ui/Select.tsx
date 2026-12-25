@@ -21,7 +21,7 @@ export interface SelectProps {
 }
 
 // Sentinel cho giá trị rỗng vì Radix Select không cho phép SelectItem value=""
-const EMPTY_SENTINEL = '__dhmq_empty__'
+const EMPTY_SENTINEL = '__net_empty__'
 
 export function Select({
   id,

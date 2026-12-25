@@ -1,4 +1,4 @@
-# Design system — DHMQ
+# Design system — Nét
 
 ## UI kit (code dùng được)
 
@@ -49,7 +49,7 @@ Luật: trạng thái active của nút nhóm dùng `btn-primary` (gradient), **
 
 - Storefront giữ `.glass` cho Header, Hero và overlay; Admin & Shop ưu tiên **Crisp Surface** (`bg-white/95 dark:bg-[#11182a]`, viền `border-zinc-200/90 dark:border-white/10`) để bảng dữ liệu và form dễ đọc.
 - Container chuẩn hóa: Storefront `max-w-[1400px]`, trang tập trung `max-w-6xl`, Workspace `max-w-[1600px]`, trang con top offset `pt-24`.
-- Footer dùng tông Navy `#070b16` đồng bộ bản sắc DHMQ trên cả 2 chế độ sáng/tối.
+- Footer dùng tông Navy `#070b16` đồng bộ bản sắc Nét trên cả 2 chế độ sáng/tối.
 
 ## Font
 

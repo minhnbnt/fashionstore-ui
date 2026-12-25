@@ -208,6 +208,7 @@ export function orderItem(order: OrderResponse): OrderItem {
     receivedAt: optionalText(order.receivedAt),
     returnStatus: optionalText(order.returnStatus),
     paymentMethod,
+    paymentStatus: optionalText(order.paymentStatus),
     note,
     items,
     totalAmount: order.total ?? order.subtotal ?? 0,

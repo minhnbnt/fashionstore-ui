@@ -312,9 +312,7 @@ describe('safeErrorMessage', () => {
 
     expect(
       safeErrorMessage(
-        new Error(
-          'NullPointerException\n    at com.dhmq.OrderService.create(OrderService.java:42)',
-        ),
+        new Error('NullPointerException\n    at com.net.OrderService.create(OrderService.java:42)'),
       ),
     ).toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.')
 

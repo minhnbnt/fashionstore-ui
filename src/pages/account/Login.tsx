@@ -15,6 +15,7 @@ import {
 import { notify } from '@/lib/notifications'
 import { cn, INPUT_CLASS, segmentedItemClass, segmentedTrackClass } from '@/lib/ui/styles'
 
+import CaptchaGate from '../../components/account/CaptchaGate'
 import {
   usePasswordReset,
   useSignIn,
@@ -28,8 +29,9 @@ import {
   getRoleFromSession,
   validateLoginInput,
 } from '../../lib/auth'
+import { getCaptchaKey } from '../../lib/captcha'
 
-import type { Mode } from '@/types/auth'
+import type { Credentials, Mode } from '@/types/auth'
 
 const PERKS = [
   { icon: Truck, text: 'Miễn phí vận chuyển cho đơn từ 500K' },
@@ -41,7 +43,7 @@ const TRUST_HIGHLIGHTS = [
   {
     icon: ShieldCheck,
     label: 'Gian hàng xác thực',
-    detail: 'Kiểm duyệt rõ ràng trên nền tảng DHMQ',
+    detail: 'Kiểm duyệt rõ ràng trên nền tảng Nét',
   },
   {
     icon: LockSimple,
@@ -95,6 +97,8 @@ export default function Login() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [showCaptcha, setShowCaptcha] = useState(false)
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -120,6 +124,7 @@ export default function Login() {
   }
 
   const busy = signIn.isPending || signUp.isPending || reset.isPending || googleSignIn.isPending
+  const captchaKey = getCaptchaKey()
 
   let inputType = 'password'
   let passwordToggleLabel = 'Hiện mật khẩu'
@@ -145,55 +150,52 @@ export default function Login() {
     setConfirmPassword('')
     setFormError(null)
     setNotice(null)
+    setCaptchaToken(null)
+    setShowCaptcha(false)
     signIn.reset()
     signUp.reset()
     reset.reset()
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  function handleCaptchaError() {
+    setShowCaptcha(false)
+    setCaptchaToken(null)
+    setFormError('Xác minh bảo mật không thành công. Vui lòng thử lại.')
+  }
 
-    if (mode === 'forgot') {
-      if (email.trim() === '') {
-        setFormError('Vui lòng nhập email.')
-        return
-      }
-      if (email.includes('@') === false) {
-        setFormError('Email chưa đúng định dạng.')
-        return
-      }
-      setFormError(null)
-      reset.mutate(email.trim(), {
-        onSuccess: function () {
-          setNotice(
-            'Liên kết đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
-          )
-        },
-        onError: function (err) {
-          setFormError(friendlyAuthError(err))
-        },
-      })
-      return
-    }
-
-    const invalid = validateLoginInput(email, password)
-    if (invalid !== null) {
-      setFormError(invalid)
-      return
-    }
-    if (mode === 'signup') {
-      if (confirmPassword === '') {
-        setFormError('Vui lòng xác nhận lại mật khẩu.')
-        return
-      }
-      if (confirmPassword !== password) {
-        setFormError('Mật khẩu xác nhận không khớp.')
-        return
-      }
-    }
+  function handleCaptchaVerify(token: string) {
+    setShowCaptcha(false)
     setFormError(null)
     setNotice(null)
-    const creds = { email: email.trim(), password }
+    // Hoàn thành captcha là đi luôn, không bắt bấm nút lần hai.
+    submitWithCaptcha(token)
+  }
+
+  function submitWithCaptcha(token: string | undefined) {
+    // Token Turnstile chỉ dùng được một lần: dùng xong là bỏ, lỗi hay thành công cũng vậy.
+    setCaptchaToken(null)
+
+    if (mode === 'forgot') {
+      reset.mutate(
+        { email: email.trim(), captchaToken: token },
+        {
+          onSuccess: function () {
+            setNotice(
+              'Liên kết đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
+            )
+          },
+          onError: function (err) {
+            setFormError(friendlyAuthError(err))
+          },
+        },
+      )
+      return
+    }
+
+    const creds: Credentials = { email: email.trim(), password }
+    if (token !== undefined) {
+      creds.captchaToken = token
+    }
     if (mode === 'login') {
       signIn.mutate(creds, {
         onSuccess: function (newSession) {
@@ -229,6 +231,53 @@ export default function Login() {
     })
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+
+    if (mode === 'forgot') {
+      if (email.trim() === '') {
+        setFormError('Vui lòng nhập email.')
+        return
+      }
+      if (email.includes('@') === false) {
+        setFormError('Email chưa đúng định dạng.')
+        return
+      }
+    } else {
+      const invalid = validateLoginInput(email, password)
+      if (invalid !== null) {
+        setFormError(invalid)
+        return
+      }
+      if (mode === 'signup') {
+        if (confirmPassword === '') {
+          setFormError('Vui lòng xác nhận lại mật khẩu.')
+          return
+        }
+        if (confirmPassword !== password) {
+          setFormError('Mật khẩu xác nhận không khớp.')
+          return
+        }
+      }
+    }
+
+    setFormError(null)
+    setNotice(null)
+
+    // Chưa có sitekey tức captcha tắt: đi thẳng như cũ.
+    const siteKey = getCaptchaKey()
+    if (siteKey !== undefined && captchaToken === null) {
+      setShowCaptcha(true)
+      return
+    }
+
+    let token: string | undefined
+    if (captchaToken !== null) {
+      token = captchaToken
+    }
+    submitWithCaptcha(token)
+  }
+
   function handleGoogleSignIn() {
     setFormError(null)
     googleSignIn.mutate(undefined, {
@@ -245,13 +294,13 @@ export default function Login() {
           <div className="hero-blob top-[-80px] right-[-80px] h-64 w-64 bg-white/20" />
           <div className="hero-blob bottom-[-100px] left-[-60px] h-72 w-72 bg-indigo-950/40" />
           <p className="relative flex items-center gap-1 text-2xl font-extrabold tracking-tighter">
-            <span>DHMQ</span>
+            <span>nét</span>
             <span className="h-2.5 w-2.5 rounded-full bg-white" />
           </p>
           <h2 className="relative mt-6 text-3xl leading-tight font-extrabold tracking-tighter">
             Một tài khoản,
             <br />
-            cả tủ đồ DHMQ
+            cả tủ đồ Nét
           </h2>
           <ul className="relative mt-6 space-y-3">
             {PERKS.map(function (perk) {
@@ -269,7 +318,7 @@ export default function Login() {
           <div className="relative mt-auto pt-8">
             <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
               <p className="text-[11px] font-extrabold tracking-[0.16em] text-white/80 uppercase">
-                Cam kết nền tảng DHMQ
+                Cam kết nền tảng Nét
               </p>
               <div className="mt-3 space-y-2.5">
                 {TRUST_HIGHLIGHTS.map(function (item) {
@@ -328,7 +377,7 @@ export default function Login() {
 
           <h1 className="mt-5 text-2xl font-extrabold tracking-tighter">
             {mode === 'login' && <span>Chào mừng quay trở lại</span>}
-            {mode === 'signup' && <span>Tạo tài khoản DHMQ</span>}
+            {mode === 'signup' && <span>Tạo tài khoản Nét</span>}
             {mode === 'forgot' && <span>Quên mật khẩu</span>}
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
@@ -381,7 +430,7 @@ export default function Login() {
                 onChange={function (e) {
                   setEmail(e.target.value)
                 }}
-                placeholder="ban@dhmq.vn"
+                placeholder="ban@net.vn"
                 autoComplete="email"
                 className={cn(INPUT_CLASS, 'mt-1 font-normal')}
               />
@@ -467,16 +516,26 @@ export default function Login() {
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="btn-primary w-full cursor-pointer rounded-full py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {busy && <span>Đang xử lý…</span>}
-              {busy === false && mode === 'login' && <span>Đăng nhập</span>}
-              {busy === false && mode === 'signup' && <span>Tạo tài khoản</span>}
-              {busy === false && mode === 'forgot' && <span>Gửi liên kết khôi phục</span>}
-            </button>
+            {showCaptcha && captchaKey !== undefined && (
+              <CaptchaGate
+                siteKey={captchaKey}
+                onVerify={handleCaptchaVerify}
+                onError={handleCaptchaError}
+              />
+            )}
+
+            {showCaptcha === false && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary w-full cursor-pointer rounded-full py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy && <span>Đang xử lý…</span>}
+                {busy === false && mode === 'login' && <span>Đăng nhập</span>}
+                {busy === false && mode === 'signup' && <span>Tạo tài khoản</span>}
+                {busy === false && mode === 'forgot' && <span>Gửi liên kết khôi phục</span>}
+              </button>
+            )}
           </form>
 
           {mode === 'login' && (

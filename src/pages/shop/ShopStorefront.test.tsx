@@ -156,8 +156,8 @@ describe('ShopStorefront Customer Page', () => {
     expect(html).toContain('Thời Trang Thiết Kế Nét')
     expect(html).toContain('@net-design')
 
-    // Badge DHMQ Mall
-    expect(html).toContain('DHMQ Mall')
+    // Badge Nét Mall
+    expect(html).toContain('Nét Mall')
 
     // Thống kê shop
     expect(html).toContain('4.9')

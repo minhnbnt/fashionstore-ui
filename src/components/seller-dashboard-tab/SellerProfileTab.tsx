@@ -272,7 +272,7 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
           {isVerified && (
             <div className="flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300">
               <ShieldCheck size={14} weight="fill" />
-              <span>Gian hàng đã xác thực eKYC DHMQ Mall</span>
+              <span>Gian hàng đã xác thực eKYC Nét Mall</span>
             </div>
           )}
           {!isVerified && (
@@ -316,7 +316,7 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
             </label>
             <div className="flex items-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-50 dark:border-white/10 dark:bg-white/5">
               <span className="border-r border-zinc-200 bg-zinc-100 px-3 py-2 text-xs text-zinc-500 select-none dark:border-white/10 dark:bg-white/10 dark:text-zinc-400">
-                dhmq.vn/
+                net.vn/
               </span>
               <input
                 id="slugField"
@@ -462,7 +462,7 @@ export function SellerProfileTab({ shopId, profile }: SellerProfileTabProps) {
               className="w-full rounded-full border border-zinc-300 bg-white px-3.5 py-2 text-xs text-zinc-900 focus:border-blue-600 focus:outline-none dark:border-white/15 dark:bg-[#0a0f1e] dark:text-white"
             >
               <option value={1}>1 ngày (Giao hàng hỏa tốc / Chuẩn bị ngay trong ngày)</option>
-              <option value={2}>2 ngày (Tiêu chuẩn sàn DHMQ)</option>
+              <option value={2}>2 ngày (Tiêu chuẩn sàn Nét)</option>
               <option value={3}>3 ngày (Mức tối đa cho phép)</option>
             </select>
           </div>

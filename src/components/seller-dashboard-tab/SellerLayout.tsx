@@ -474,13 +474,13 @@ export function SellerLayout({
     <>
       <div className="flex shrink-0 items-center gap-2">
         <Link
-          to={shopHomeUrl}
+          to="/"
           className={cn(
             'flex items-center gap-1 rounded-full text-xl font-extrabold tracking-tighter text-[#17203a] transition hover:opacity-90 sm:text-2xl dark:text-[#e2e8f0]',
             FOCUS_RING_CLASS,
           )}
         >
-          <span>DHMQ</span>
+          <span>nét</span>
           <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#312e81] via-[#1d4ed8] to-[#38bdf8]" />
         </Link>
         <span className="hidden rounded-full bg-indigo-100/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-indigo-800 uppercase sm:inline dark:bg-sky-500/15 dark:text-sky-300">

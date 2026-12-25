@@ -32,7 +32,6 @@ import type { DirectTryOnInput, DirectTryOnResult, TryOnStatus } from '@/lib/ai/
 import type { ProductResponse } from '@generated/model/productResponse'
 
 export interface VirtualTryOnProps {
-  vtonUrl?: string
   runTryOn?: (input: DirectTryOnInput) => Promise<DirectTryOnResult>
 }
 
@@ -382,7 +381,6 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
       personFile: readyFile,
       garmentImageUrl: primaryTryOnImageUrl,
       mode,
-      vtonUrl: props.vtonUrl,
       onStatus,
     })
       .then(function (result) {

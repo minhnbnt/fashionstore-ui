@@ -1,14 +1,8 @@
-import { Client } from '@gradio/client'
-
 import { getAuthClient } from '@/lib/auth'
 
-export const DEFAULT_VTON_API_URL = 'http://localhost:8001'
+import { readAgentConfig } from './agent'
 
 export type TryOnMode = 'top' | 'bottom' | 'full'
-
-export interface VtonConfig {
-  vtonUrl: string
-}
 
 export interface TryOnStatus {
   stage: 'pending' | 'generating'
@@ -23,7 +17,6 @@ export interface DirectTryOnInput {
   personFile: File
   garmentImageUrl: string
   mode: TryOnMode
-  vtonUrl?: string
   onStatus?: (status: TryOnStatus) => void
 }
 
@@ -32,59 +25,8 @@ export interface DirectTryOnResult {
   blob: Blob
 }
 
-// Event status của @gradio/client (đủ shape để map, không cần import type nội bộ)
-interface GradioStatusEvent {
-  stage: 'pending' | 'error' | 'complete' | 'generating' | 'streaming'
-  position?: number
-  size?: number
-  eta?: number
-  progress_data?: { progress: number | null; desc: string | null }[]
-}
-
-// Map event status của Gradio sang TryOnStatus cho UI; trả về null với
-// stage không cần hiển thị (complete/streaming) — complete do luồng kết thúc xử lý.
-function statusFromGradio(msg: GradioStatusEvent): TryOnStatus | null {
-  if (msg.stage !== 'pending' && msg.stage !== 'generating') {
-    return null
-  }
-  const status: TryOnStatus = {
-    stage: msg.stage,
-    position: null,
-    size: null,
-    eta: null,
-    progress: null,
-    stepDesc: null,
-  }
-  if (typeof msg.position === 'number') {
-    status.position = msg.position
-  }
-  if (typeof msg.size === 'number') {
-    status.size = msg.size
-  }
-  if (typeof msg.eta === 'number') {
-    status.eta = msg.eta
-  }
-  if (msg.stage === 'generating') {
-    const entry = msg.progress_data?.[0]
-    if (entry !== undefined && entry !== null) {
-      if (typeof entry.progress === 'number') {
-        status.progress = entry.progress
-      }
-      if (typeof entry.desc === 'string' && entry.desc.trim() !== '') {
-        status.stepDesc = entry.desc
-      }
-    }
-  }
-  return status
-}
-
-export function readVtonConfig(): VtonConfig {
-  const raw = import.meta.env.VITE_VTON_API_URL as string | undefined
-  if (raw === undefined || raw.trim() === '') {
-    return { vtonUrl: DEFAULT_VTON_API_URL }
-  }
-  return { vtonUrl: raw.trim() }
-}
+const FAILED_MESSAGE = 'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.'
+const RESULT_FETCH_FAILED_MESSAGE = 'Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.'
 
 export function inferTryOnMode(name: string, description: string): TryOnMode {
   const combined = (name + ' ' + description).toLowerCase()
@@ -103,99 +45,47 @@ export function inferTryOnMode(name: string, description: string): TryOnMode {
   return 'top'
 }
 
-function resolveGarmentFormat(mimeType: string, url: string): { ext: string; mime: string } {
-  const lowerMime = mimeType.toLowerCase()
-  const lowerUrl = url.toLowerCase()
-  if (
-    lowerMime.includes('jpeg') ||
-    lowerMime.includes('jpg') ||
-    lowerUrl.endsWith('.jpg') ||
-    lowerUrl.endsWith('.jpeg')
-  ) {
-    return { ext: 'jpg', mime: 'image/jpeg' }
+function generatingStatus(): TryOnStatus {
+  return {
+    stage: 'generating',
+    position: null,
+    size: null,
+    eta: null,
+    progress: null,
+    stepDesc: null,
   }
-  if (lowerMime.includes('webp') || lowerUrl.endsWith('.webp')) {
-    return { ext: 'webp', mime: 'image/webp' }
-  }
-  return { ext: 'png', mime: 'image/png' }
 }
 
-function extractGradioGalleryUrl(node: unknown, baseUrl: string): string | null {
-  if (node === null || node === undefined) {
+/** Đọc message tiếng Việt từ body lỗi của ai-backend; body lạ thì dùng message mặc định. */
+async function errorMessageFrom(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as { message?: unknown }
+    if (typeof payload.message === 'string' && payload.message.trim() !== '') {
+      return payload.message
+    }
+  } catch {
+    // body không phải JSON — rơi xuống message mặc định
+  }
+  return FAILED_MESSAGE
+}
+
+function resultUrlFrom(payload: unknown): string | null {
+  if (payload === null || typeof payload !== 'object') {
     return null
   }
-  if (typeof node === 'string') {
-    const trimmed = node.trim()
-    if (
-      trimmed.startsWith('http://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.startsWith('blob:')
-    ) {
-      return trimmed
-    }
-    if (trimmed.startsWith('/')) {
-      return baseUrl.replace(/\/+$/, '') + trimmed
-    }
+  const image = (payload as Record<string, unknown>).image
+  if (image === null || typeof image !== 'object') {
     return null
   }
-  if (Array.isArray(node)) {
-    for (const item of node) {
-      const found = extractGradioGalleryUrl(item, baseUrl)
-      if (found !== null) {
-        return found
-      }
-    }
-    return null
-  }
-  if (typeof node === 'object') {
-    const record = node as Record<string, unknown>
-    if ('image' in record) {
-      const fromImage = extractGradioGalleryUrl(record.image, baseUrl)
-      if (fromImage !== null) {
-        return fromImage
-      }
-    }
-    if ('url' in record) {
-      const fromUrl = extractGradioGalleryUrl(record.url, baseUrl)
-      if (fromUrl !== null) {
-        return fromUrl
-      }
-    }
-    if ('path' in record && typeof record.path === 'string' && record.path.trim() !== '') {
-      const rawPath = record.path.trim()
-      if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
-        return rawPath
-      }
-      return baseUrl.replace(/\/+$/, '') + '/gradio_api/file=' + rawPath.replace(/^\/+/, '')
-    }
+  const url = (image as Record<string, unknown>).url
+  if (typeof url === 'string' && url !== '') {
+    return url
   }
   return null
 }
 
-async function fetchGarmentFile(garmentImageUrl: string): Promise<File> {
-  let response: Response
-  try {
-    response = await fetch(garmentImageUrl)
-  } catch {
-    throw new Error('Không tải được ảnh sản phẩm, vui lòng thử lại sau.')
-  }
-  if (!response.ok) {
-    throw new Error('Không tải được ảnh sản phẩm, vui lòng thử lại sau.')
-  }
-  let blob: Blob
-  try {
-    blob = await response.blob()
-  } catch {
-    throw new Error('Không tải được ảnh sản phẩm, vui lòng thử lại sau.')
-  }
-  let headerType = response.headers.get('content-type') ?? ''
-  if (headerType === '') {
-    headerType = blob.type
-  }
-  const format = resolveGarmentFormat(headerType, garmentImageUrl)
-  return new File([blob], 'garment.' + format.ext, { type: format.mime })
-}
-
+/** Tạo ảnh thử đồ qua route POST /api/try-on của ai-backend (JWT ở middleware /api).
+ *  Frontend chỉ gửi File ảnh người + link garment + mode; prompt do backend sinh. */
 export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTryOnResult> {
   const { data } = await getAuthClient().getSession()
   const token = data.session?.access_token
@@ -203,66 +93,59 @@ export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTry
     throw new Error('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')
   }
 
-  let targetUrl = readVtonConfig().vtonUrl
-  if (input.vtonUrl !== undefined && input.vtonUrl.trim() !== '') {
-    targetUrl = input.vtonUrl.trim()
+  const config = readAgentConfig()
+  if (config === null) {
+    throw new Error('Chưa cấu hình máy chủ AI, thêm VITE_AI_BACKEND_URL vào .env nhé.')
   }
 
-  const garmentFile = await fetchGarmentFile(input.garmentImageUrl)
-  const authHeaders = {
-    Authorization: 'Bearer ' + token,
-  }
+  const form = new FormData()
+  form.append('person', input.personFile)
+  form.append('garmentUrl', input.garmentImageUrl)
+  form.append('mode', input.mode)
 
-  let resultUrl: string | null = null
+  input.onStatus?.(generatingStatus())
+
+  let routeResponse: Response
   try {
-    const app = await Client.connect(targetUrl, {
-      headers: authHeaders,
+    routeResponse = await fetch(config.backendUrl.replace(/\/+$/, '') + '/api/try-on', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      body: form,
     })
-    // submit() thay vì predict() để nhận được stream event status (hàng đợi,
-    // ETA, progress do server publish qua gr.Progress) kèm event data cuối.
-    const submission = app.submit('/process_images', {
-      images: [input.personFile, garmentFile],
-      mode: input.mode,
-    })
-    for await (const message of submission) {
-      if (message.type === 'status') {
-        if (message.stage === 'error') {
-          throw new Error('Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.')
-        }
-        const status = statusFromGradio(message)
-        if (status !== null && input.onStatus !== undefined) {
-          input.onStatus(status)
-        }
-      }
-      if (message.type === 'data') {
-        resultUrl = extractGradioGalleryUrl(message.data, targetUrl)
-      }
-    }
   } catch {
-    throw new Error('Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.')
+    throw new Error(FAILED_MESSAGE)
   }
 
-  if (resultUrl === null) {
-    throw new Error('Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.')
+  if (routeResponse.ok === false) {
+    throw new Error(await errorMessageFrom(routeResponse))
+  }
+
+  let payload: unknown
+  try {
+    payload = await routeResponse.json()
+  } catch {
+    throw new Error(FAILED_MESSAGE)
+  }
+  const imageUrl = resultUrlFrom(payload)
+  if (imageUrl === null) {
+    throw new Error(FAILED_MESSAGE)
   }
 
   let resultResponse: Response
   try {
-    resultResponse = await fetch(resultUrl, {
-      headers: authHeaders,
-    })
+    resultResponse = await fetch(imageUrl)
   } catch {
-    throw new Error('Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.')
+    throw new Error(RESULT_FETCH_FAILED_MESSAGE)
   }
-  if (!resultResponse.ok) {
-    throw new Error('Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.')
+  if (resultResponse.ok === false) {
+    throw new Error(RESULT_FETCH_FAILED_MESSAGE)
   }
 
   let resultBlob: Blob
   try {
     resultBlob = await resultResponse.blob()
   } catch {
-    throw new Error('Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.')
+    throw new Error(RESULT_FETCH_FAILED_MESSAGE)
   }
 
   return {

@@ -145,7 +145,7 @@ describe('SellerProfileTab', () => {
     ).toBe('Hỗ trợ đổi size trong vòng 7 ngày')
 
     expect(screen.getByText('1 ngày (Giao hàng hỏa tốc / Chuẩn bị ngay trong ngày)')).toBeTruthy()
-    expect(screen.getByText('2 ngày (Tiêu chuẩn sàn DHMQ)')).toBeTruthy()
+    expect(screen.getByText('2 ngày (Tiêu chuẩn sàn Nét)')).toBeTruthy()
     expect(screen.getByText('3 ngày (Mức tối đa cho phép)')).toBeTruthy()
     expect(screen.queryByText(/7 ngày \(Hàng đặt trước/)).toBeNull()
   })

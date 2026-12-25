@@ -247,7 +247,7 @@ export default function ShopDashboard() {
         <EmptyState
           icon={<Storefront size={28} weight="bold" className="text-blue-700 dark:text-sky-300" />}
           title="Bạn chưa tham gia gian hàng nào"
-          description="Hãy đăng ký mở gian hàng mới trên sàn DHMQ hoặc liên hệ chủ shop để nhận thư mời làm nhân viên."
+          description="Hãy đăng ký mở gian hàng mới trên sàn Nét hoặc liên hệ chủ shop để nhận thư mời làm nhân viên."
           action={
             <Link
               to="/account?tab=shops"

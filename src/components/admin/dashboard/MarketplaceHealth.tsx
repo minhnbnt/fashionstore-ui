@@ -38,7 +38,7 @@ export default function MarketplaceHealth(props: Props) {
       ratio: repeatRate,
     },
     {
-      label: 'Tiền COD đã thu trên GMV',
+      label: 'Tiền đã thu (COD + VietQR) trên GMV',
       value: formatPercent(collectedRate),
       detail: `${formatCompactVnd(props.collectedRevenue)} / ${formatCompactVnd(props.grossMerchandiseValue)}`,
       ratio: collectedRate,

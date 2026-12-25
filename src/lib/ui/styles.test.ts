@@ -69,7 +69,7 @@ describe('style helpers', () => {
     expect(filterRowClass(false)).not.toContain('btn-primary')
   })
 
-  it('form và panel constants tuân thủ design system DHMQ', function () {
+  it('form và panel constants tuân thủ design system Nét', function () {
     expect(LABEL_CLASS).toContain('font-bold')
     expect(INPUT_CLASS).toContain('rounded-full')
     expect(INPUT_CLASS).toContain('border-zinc-300')

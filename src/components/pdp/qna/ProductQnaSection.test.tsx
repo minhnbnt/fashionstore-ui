@@ -77,7 +77,7 @@ function sampleAnswers(): ProductAnswerResponse[] {
     {
       id: 'ans-1',
       questionId: 'q-1',
-      authorDisplayName: 'DHMQ Store',
+      authorDisplayName: 'Nét Store',
       authorRole: 'SHOP',
       verifiedBuyer: false,
       content: 'Chào bạn, sản phẩm chuẩn form rộng thoải mái bạn nhé!',

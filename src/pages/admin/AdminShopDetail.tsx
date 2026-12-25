@@ -245,12 +245,22 @@ export default function AdminShopDetail() {
   let confirmDescription = ''
   let confirmLabel = ''
   let confirmPending = false
+  let confirmVariant: 'primary' | 'danger' = 'primary'
   if (confirmAction === 'approve') {
     confirmTitle = 'Duyệt shop này?'
     confirmDescription =
       'Shop sẽ xuất hiện trên sàn và chủ shop được cấp quyền truy cập kênh người bán.'
     confirmLabel = 'Duyệt shop'
     confirmPending = approve.isPending
+    // Lệch tên chủ tài khoản ngân hàng với CCCD là dấu hiệu rủi ro rút tiền: nhắc lại ngay trong hộp xác nhận.
+    if (bankMatchesLegal === false) {
+      confirmVariant = 'danger'
+      confirmDescription =
+        'Lưu ý: tên chủ tài khoản ngân hàng không khớp tên trên CCCD hoặc còn thiếu thông tin. ' +
+        'Chỉ duyệt khi đã xác minh tài khoản nhận tiền thuộc về chủ shop. ' +
+        confirmDescription
+      confirmLabel = 'Vẫn duyệt shop'
+    }
   }
   if (confirmAction === 'reinstate') {
     confirmTitle = 'Mở lại shop?'
@@ -299,6 +309,13 @@ export default function AdminShopDetail() {
     }
   }
 
+  /** Mở hộp lý do với trạng thái sạch: không hiện lại lỗi của lần thao tác trước. */
+  function openReason(action: ReasonAction): void {
+    reject.reset()
+    suspend.reset()
+    setReasonAction(action)
+  }
+
   function confirmModeration(): void {
     if (confirmAction === 'approve') {
       approve.mutate({ id })
@@ -334,7 +351,7 @@ export default function AdminShopDetail() {
         <button
           type="button"
           onClick={function () {
-            setReasonAction('reject')
+            openReason('reject')
           }}
           className={cn(
             'cursor-pointer rounded-full border border-rose-300 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/15',
@@ -383,7 +400,7 @@ export default function AdminShopDetail() {
         <button
           type="button"
           onClick={function () {
-            setReasonAction('suspend')
+            openReason('suspend')
           }}
           className={cn(
             'cursor-pointer rounded-full border border-rose-300 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/15',
@@ -1010,7 +1027,7 @@ export default function AdminShopDetail() {
         title={confirmTitle}
         description={confirmDescription}
         confirmLabel={confirmLabel}
-        variant="primary"
+        variant={confirmVariant}
         isPending={confirmPending}
         onCancel={function () {
           setConfirmAction(null)
