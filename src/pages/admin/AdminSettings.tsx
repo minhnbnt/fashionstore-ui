@@ -62,6 +62,16 @@ const ENTITY_FILTERS: { value: EntityFilterValue; label: string }[] = [
   { value: ListConfigAuditEntity.VOUCHER, label: 'Mã giảm giá' },
 ]
 
+type HoldUnit = 'HOUR' | 'MINUTE' | 'SECOND'
+
+const HOLD_UNITS: { value: HoldUnit; label: string; seconds: number }[] = [
+  { value: 'HOUR', label: 'Giờ', seconds: 3600 },
+  { value: 'MINUTE', label: 'Phút', seconds: 60 },
+  { value: 'SECOND', label: 'Giây', seconds: 1 },
+]
+
+const DEFAULT_HOLD_SECONDS = 15 * 60
+
 interface SettingsFormState {
   siteName: string
   hotline: string
@@ -70,7 +80,8 @@ interface SettingsFormState {
   baseItems: string
   shippingBaseFee: string
   shippingExtraItemFee: string
-  paymentHoldMinutes: string
+  paymentHoldValue: string
+  paymentHoldUnit: HoldUnit
   autoCompleteDays: string
   codMinTotal: string
   codMaxTotal: string
@@ -86,7 +97,8 @@ const EMPTY_FORM: SettingsFormState = {
   baseItems: '1',
   shippingBaseFee: '0',
   shippingExtraItemFee: '0',
-  paymentHoldMinutes: '30',
+  paymentHoldValue: '15',
+  paymentHoldUnit: 'MINUTE',
   autoCompleteDays: '7',
   codMinTotal: '0',
   codMaxTotal: '0',
@@ -106,6 +118,32 @@ function toMoneyString(value: number | undefined, fallback: string): string {
   return formatNumberWithDots(value)
 }
 
+/** Backend chỉ lưu tổng số giây, nên hiển thị theo đơn vị lớn nhất chia hết. */
+function toHoldFields(
+  totalSeconds: number,
+): Pick<SettingsFormState, 'paymentHoldValue' | 'paymentHoldUnit'> {
+  for (const unit of HOLD_UNITS) {
+    if (totalSeconds !== 0 && totalSeconds % unit.seconds === 0) {
+      return {
+        paymentHoldValue: String(totalSeconds / unit.seconds),
+        paymentHoldUnit: unit.value,
+      }
+    }
+  }
+  return { paymentHoldValue: String(totalSeconds), paymentHoldUnit: 'SECOND' }
+}
+
+/** Để trống thì trả undefined: backend giữ nguyên giá trị đang lưu. */
+function toHoldSeconds(value: string, unitValue: HoldUnit): number | undefined {
+  const unit = HOLD_UNITS.find(function (item) {
+    return item.value === unitValue
+  })
+  if (value.trim() === '' || unit === undefined) {
+    return undefined
+  }
+  return Math.round(Number(value) * unit.seconds)
+}
+
 function toFormState(settings: SystemSettingsResponse | undefined): SettingsFormState {
   if (settings === undefined) {
     return EMPTY_FORM
@@ -118,7 +156,7 @@ function toFormState(settings: SystemSettingsResponse | undefined): SettingsForm
     baseItems: toNumberString(settings.baseItems, '1'),
     shippingBaseFee: toMoneyString(settings.shippingBaseFee, '0'),
     shippingExtraItemFee: toMoneyString(settings.shippingExtraItemFee, '0'),
-    paymentHoldMinutes: toNumberString(settings.paymentHoldMinutes, '30'),
+    ...toHoldFields(settings.paymentHoldSeconds ?? DEFAULT_HOLD_SECONDS),
     autoCompleteDays: toNumberString(settings.autoCompleteDays, '7'),
     codMinTotal: toMoneyString(settings.codMinTotal, '0'),
     codMaxTotal: toMoneyString(settings.codMaxTotal, '0'),
@@ -134,7 +172,8 @@ function formsEqual(a: SettingsFormState, b: SettingsFormState): boolean {
     a.baseItems === b.baseItems &&
     a.shippingBaseFee === b.shippingBaseFee &&
     a.shippingExtraItemFee === b.shippingExtraItemFee &&
-    a.paymentHoldMinutes === b.paymentHoldMinutes &&
+    a.paymentHoldValue === b.paymentHoldValue &&
+    a.paymentHoldUnit === b.paymentHoldUnit &&
     a.autoCompleteDays === b.autoCompleteDays &&
     a.codMinTotal === b.codMinTotal &&
     a.codMaxTotal === b.codMaxTotal
@@ -411,14 +450,6 @@ export default function AdminSettings() {
       return
     }
 
-    const paymentHoldMinutes = parseStrictInt(form.paymentHoldMinutes)
-    if (paymentHoldMinutes === null || paymentHoldMinutes < 5 || paymentHoldMinutes > 1440) {
-      const msg = 'Số phút giữ đơn chờ thanh toán phải từ 5 đến 1440 phút.'
-      setFieldErrors({ paymentHoldMinutes: msg })
-      notify.warning('Thời gian giữ đơn không hợp lệ', msg)
-      return
-    }
-
     const autoCompleteDays = parseStrictInt(form.autoCompleteDays)
     if (autoCompleteDays === null || autoCompleteDays < 1 || autoCompleteDays > 30) {
       const msg = 'Số ngày tự hoàn tất đơn phải từ 1 đến 30 ngày.'
@@ -461,7 +492,7 @@ export default function AdminSettings() {
       baseItems,
       shippingBaseFee,
       shippingExtraItemFee,
-      paymentHoldMinutes,
+      paymentHoldSeconds: toHoldSeconds(form.paymentHoldValue, form.paymentHoldUnit),
       autoCompleteDays,
       codMinTotal,
       codMaxTotal,
@@ -808,36 +839,39 @@ export default function AdminSettings() {
 
                 <div>
                   <label htmlFor="setting-payment-hold" className={LABEL_CLASS}>
-                    Phút giữ đơn chờ thanh toán
+                    Thời gian giữ đơn chờ thanh toán
                   </label>
-                  <input
-                    id="setting-payment-hold"
-                    type="number"
-                    min={5}
-                    max={1440}
-                    value={form.paymentHoldMinutes}
-                    aria-invalid={fieldErrors.paymentHoldMinutes !== undefined}
-                    onChange={function (event) {
-                      updateField('paymentHoldMinutes', event.target.value)
-                    }}
-                    className={fieldInputClass(
-                      fieldErrors.paymentHoldMinutes !== undefined,
-                      'tabular-nums',
-                    )}
-                  />
-                  {fieldErrors.paymentHoldMinutes !== undefined && (
-                    <p
-                      role="alert"
-                      className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                  <div className="flex gap-2">
+                    <input
+                      id="setting-payment-hold"
+                      type="number"
+                      step="any"
+                      value={form.paymentHoldValue}
+                      onChange={function (event) {
+                        updateField('paymentHoldValue', event.target.value)
+                      }}
+                      className={fieldInputClass(false, 'min-w-0 flex-1 tabular-nums')}
+                    />
+                    <select
+                      aria-label="Đơn vị thời gian giữ đơn"
+                      value={form.paymentHoldUnit}
+                      onChange={function (event) {
+                        updateField('paymentHoldUnit', event.target.value)
+                      }}
+                      className={fieldInputClass(false, 'w-28 shrink-0')}
                     >
-                      {fieldErrors.paymentHoldMinutes}
-                    </p>
-                  )}
-                  {fieldErrors.paymentHoldMinutes === undefined && (
-                    <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                      Từ 5 đến 1.440 phút (tối đa 24 giờ)
-                    </p>
-                  )}
+                      {HOLD_UNITS.map(function (unit) {
+                        return (
+                          <option key={unit.value} value={unit.value}>
+                            {unit.label}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </div>
+                  <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    Đơn chưa thanh toán sẽ tự hủy sau thời gian này
+                  </p>
                 </div>
 
                 <div>

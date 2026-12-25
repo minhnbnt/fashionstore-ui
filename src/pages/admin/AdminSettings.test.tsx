@@ -93,7 +93,7 @@ const MOCK_SETTINGS = {
   baseItems: 3,
   shippingBaseFee: 30000,
   shippingExtraItemFee: 5000,
-  paymentHoldMinutes: 30,
+  paymentHoldSeconds: 900,
   autoCompleteDays: 7,
   codMinTotal: 100000,
   codMaxTotal: 5000000,
@@ -205,7 +205,7 @@ describe('AdminSettings', () => {
     const baseFeeInput = screen.getByLabelText('Phí ship cơ bản (VND)') as HTMLInputElement
     const extraFeeInput = screen.getByLabelText('Phí mỗi món thêm (VND)') as HTMLInputElement
     const paymentHoldInput = screen.getByLabelText(
-      'Phút giữ đơn chờ thanh toán',
+      'Thời gian giữ đơn chờ thanh toán',
     ) as HTMLInputElement
     const autoCompleteInput = screen.getByLabelText('Ngày tự hoàn tất đơn') as HTMLInputElement
     const codMinInput = screen.getByLabelText('Tổng đơn tối thiểu COD (VND)') as HTMLInputElement
@@ -218,7 +218,7 @@ describe('AdminSettings', () => {
     expect(baseItemsInput.value).toBe('3')
     expect(baseFeeInput.value).toBe('30.000')
     expect(extraFeeInput.value).toBe('5.000')
-    expect(paymentHoldInput.value).toBe('30')
+    expect(paymentHoldInput.value).toBe('15')
     expect(autoCompleteInput.value).toBe('7')
     expect(codMinInput.value).toBe('100.000')
     expect(codMaxInput.value).toBe('5.000.000')
@@ -300,7 +300,7 @@ describe('AdminSettings', () => {
         baseItems: 3,
         shippingBaseFee: 25000,
         shippingExtraItemFee: 5000,
-        paymentHoldMinutes: 30,
+        paymentHoldSeconds: 900,
         autoCompleteDays: 7,
         codMinTotal: 100000,
         codMaxTotal: 0,
@@ -312,6 +312,28 @@ describe('AdminSettings', () => {
     expect(promiseCall[1].loading).toBe('Đang lưu cấu hình hệ thống...')
     expect(promiseCall[1].success).toBe('Cập nhật cấu hình hệ thống thành công')
     expect(promiseCall[2]).toEqual({ id: 'admin-settings-save' })
+  })
+
+  it.each([
+    ['2', 'HOUR', 7200],
+    ['1', 'MINUTE', 60],
+    ['45', 'SECOND', 45],
+  ])('lưu thời gian giữ đơn %s %s thành %i giây', async function (value, unit, seconds) {
+    renderPage()
+
+    const valueInput = screen.getByLabelText('Thời gian giữ đơn chờ thanh toán') as HTMLInputElement
+    const unitSelect = screen.getByLabelText('Đơn vị thời gian giữ đơn') as HTMLSelectElement
+    expect(valueInput.value).toBe('15')
+    expect(unitSelect.value).toBe('MINUTE')
+
+    fireEvent.change(valueInput, { target: { value } })
+    fireEvent.change(unitSelect, { target: { value: unit } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình' }))
+
+    await waitFor(function () {
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateAsync.mock.calls[0][0].data.paymentHoldSeconds).toBe(seconds)
   })
 
   it('hiển thị danh sách lịch sử thay đổi cấu hình và hỗ trợ lọc theo đối tượng', function () {

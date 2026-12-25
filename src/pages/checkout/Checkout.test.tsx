@@ -113,7 +113,7 @@ function defaultPaymentMethods(
     ],
     codMinTotal: 0,
     codMaxTotal: 10000000,
-    paymentHoldMinutes: 15,
+    paymentHoldSeconds: 900,
     ...overrides,
   }
 }
