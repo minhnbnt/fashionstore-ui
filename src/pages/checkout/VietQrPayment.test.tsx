@@ -2,7 +2,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import VietQrPayment from './VietQrPayment'
@@ -148,12 +148,34 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
       refundAmount: 200000,
     })
 
-    renderVietQrPayment()
+    const originalClipboard = navigator.clipboard
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
 
-    expect(screen.getByText(/Hệ thống ghi nhận bạn đã chuyển thiếu tiền/i)).toBeTruthy()
-    expect(screen.getAllByText(/200\.000 ₫/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Còn thiếu/i)).toBeTruthy()
-    expect(screen.getByText(/548\.000 ₫/)).toBeTruthy()
+    try {
+      renderVietQrPayment()
+
+      expect(screen.getByText(/Hệ thống ghi nhận bạn đã chuyển thiếu tiền/i)).toBeTruthy()
+      expect(screen.getAllByText(/200\.000 ₫/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/Còn thiếu/i).length).toBeGreaterThanOrEqual(2)
+      expect(screen.getAllByText(/548\.000 ₫/).length).toBeGreaterThanOrEqual(2)
+
+      const transferLabel = screen.getByText('Số tiền còn thiếu cần chuyển')
+      const copyButton = transferLabel.closest('div')?.parentElement?.querySelector('button')
+      expect(copyButton).toBeTruthy()
+      if (copyButton !== null && copyButton !== undefined) {
+        fireEvent.click(copyButton)
+      }
+      expect(writeText).toHaveBeenCalledWith('548000')
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      })
+    }
 
     const firstCallArgs = mockUseGetVietQrSession.mock.calls[0] as unknown[] | undefined
     const optionsArg = firstCallArgs?.[1] as
@@ -169,5 +191,26 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
       state: { data: { status: 200, data: sessionState.value } },
     })
     expect(interval).toBe(3000)
+  })
+
+  it('dùng remainingAmount từ backend sau khi đã hoàn tiền và không hiện mã enum thô REFUND_PENDING', () => {
+    sessionState.value = sampleSession({
+      status: 'UNDERPAID',
+      amount: 100000,
+      receivedAmount: 40000,
+      refundStatus: 'REFUNDED',
+      refundAmount: 0,
+      refundedAmount: 40000,
+      remainingAmount: 100000,
+    })
+
+    renderVietQrPayment()
+
+    expect(screen.getByText(/Đã hoàn về ví/i)).toBeTruthy()
+    expect(screen.getAllByText(/100\.000 ₫/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText(/REFUND_PENDING/)).toBeNull()
+    expect(screen.getByRole('link', { name: /Ví của tôi/i }).getAttribute('href')).toBe(
+      '/account/wallet',
+    )
   })
 })

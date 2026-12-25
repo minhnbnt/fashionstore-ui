@@ -298,4 +298,26 @@ describe('OrderDetail (1.4.5 + 1.4.6)', () => {
     expect(screen.getByText('Đã hoàn tiền →')).toBeTruthy()
     expect(screen.queryByText('Đã hoàn tiền về Ví của tôi →')).toBeNull()
   })
+
+  it('hiển thị nhãn phương thức thanh toán tiếng Việt thay vì mã thô VIETQR', () => {
+    orderState.value = {
+      id: 'o-vietqr-label',
+      code: 'ORD-VQR-1',
+      shopId: 's-1',
+      shopName: 'Boutique',
+      status: 'AWAITING_PAYMENT',
+      paymentMethod: 'VIETQR',
+      paymentStatus: 'UNPAID',
+      total: 420000,
+      items: [],
+      createdAt: '2026-11-26T08:00:00Z',
+    }
+    returnsState.list = []
+    trackingState.list = []
+
+    renderDetail('o-vietqr-label')
+
+    expect(screen.getByText(/Chuyển khoản VietQR — Chưa thanh toán/)).toBeTruthy()
+    expect(screen.queryByText(/VIETQR/)).toBeNull()
+  })
 })
