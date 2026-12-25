@@ -36212,6 +36212,11 @@
           "kycRejectionReason" : {
             "type" : [ "string", "null" ],
             "description" : "Lý do từ chối định danh nếu có"
+          },
+          "isTrusted" : {
+            "type" : "boolean",
+            "description" : "Cờ Shop uy tín — tự động duyệt sản phẩm ngay khi đăng bán",
+            "example" : false
           }
         }
       },
