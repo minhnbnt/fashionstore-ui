@@ -366,8 +366,6 @@ export default function WalletBankModal(props: WalletBankModalProps) {
     return null
   }
 
-  const formKey = `${props.currentBankBin ?? ''}-${props.currentBankAccount ?? ''}-${props.currentBankHolder ?? ''}-${props.isAlreadyVerified ? 'v' : 'u'}`
-
   return (
     <Modal
       title="Cập nhật tài khoản ngân hàng"
@@ -375,8 +373,11 @@ export default function WalletBankModal(props: WalletBankModalProps) {
       closeOnBackdrop
       allowOverflow
     >
+      {/* Không gắn key theo dữ liệu ví: wallet refetch nền lỗi/kết quả đổi làm
+          formKey đổi → remount → xoá sạch nội dung admin/người dùng đang gõ.
+          Reset form vẫn đảm bảo bằng cách đóng rồi mở lại (isOpen=false render
+          null nên toàn bộ form unmount). */}
       <WalletBankForm
-        key={formKey}
         currentBankBin={props.currentBankBin}
         currentBankAccount={props.currentBankAccount}
         currentBankName={props.currentBankName}

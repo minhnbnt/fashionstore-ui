@@ -182,7 +182,9 @@ export default function Wallet() {
   )
 
   let withdrawDisabledReason = ''
-  if (isLocked) {
+  if (profileQuery.isError) {
+    withdrawDisabledReason = 'Không tải được trạng thái tài khoản. Vui lòng thử lại.'
+  } else if (isLocked) {
     withdrawDisabledReason = 'Tài khoản đang bị khóa, không thể tạo lệnh rút tiền.'
   } else if (!hasVerifiedBank) {
     withdrawDisabledReason =
@@ -198,6 +200,16 @@ export default function Wallet() {
 
   const wdItems = wdPageData?.items ?? []
   const wdTotalPages = Math.ceil((wdPageData?.total ?? 0) / PAGE_SIZE)
+
+  // Hủy/duyệt xong item cuối của trang cuối làm tổng giảm: nếu trang hiện tại
+  // trả về rỗng, lùi về trang hợp lệ cuối cùng thay vì kẹt ở màn "Chưa có yêu
+  // cầu rút tiền" không có thanh phân trang để quay lại. Điều chỉnh state ngay
+  // trong render (pattern "adjusting state when data changes" của React docs)
+  // thay vì useEffect để không tạo render cascade.
+  const wdSafePage = Math.min(wdPage, wdTotalPages - 1)
+  if (wdSafePage !== wdPage) {
+    setWdPage(wdSafePage)
+  }
 
   function handleConfirmCancelWithdrawal() {
     const id = cancellingWithdrawal?.id
@@ -432,6 +444,17 @@ export default function Wallet() {
                   <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
                     <WarningCircle size={14} weight="bold" className="shrink-0" />
                     <span>{withdrawDisabledReason}</span>
+                    {profileQuery.isError && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void profileQuery.refetch()
+                        }}
+                        className="cursor-pointer font-bold text-amber-900 underline underline-offset-2 dark:text-amber-200"
+                      >
+                        Thử lại
+                      </button>
+                    )}
                   </p>
                 )}
               </div>

@@ -668,7 +668,7 @@ export default function OrderDetail() {
                       to="/account/wallet"
                       className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
                     >
-                      Đã hoàn tiền về Ví của tôi →
+                      Đã hoàn tiền →
                     </Link>
                   )}
                 </div>

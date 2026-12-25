@@ -241,4 +241,103 @@ describe('AdminBuyerWithdrawalsTab', () => {
       },
     })
   })
+
+  it('tự lùi về trang hợp lệ khi trang hiện tại không còn dữ liệu sau khi xử lý', async function () {
+    // Giả lập admin đã duyệt hết item ở trang cuối: tổng giảm từ 30 xuống 15
+    // (size 15 → chỉ còn 1 trang), trang 1 cũ giờ trả về rỗng.
+    vi.mocked(useListAdminBuyerWithdrawals).mockImplementation(function (params?: {
+      page?: number
+    }) {
+      const page = params?.page ?? 0
+      return {
+        data: {
+          status: 200,
+          data: {
+            items: page === 0 ? MOCK_BUYER_WITHDRAWALS : [],
+            total: page === 0 ? 30 : 15,
+            page,
+            size: 15,
+          },
+        },
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListAdminBuyerWithdrawals>
+    })
+
+    renderTab()
+
+    expect(screen.getAllByText(MOCK_BUYER_WITHDRAWALS[0].buyerEmail).length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    await waitFor(function () {
+      expect(screen.queryByText('Chưa có yêu cầu rút tiền')).toBeNull()
+    })
+    expect(screen.getAllByText(MOCK_BUYER_WITHDRAWALS[0].buyerEmail).length).toBeGreaterThan(0)
+    expect(useListAdminBuyerWithdrawals).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0 }),
+    )
+  })
+
+  it('chỉ gọi API tìm kiếm sau khi admin ngừng gõ', async function () {
+    renderTab()
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm yêu cầu rút tiền khách hàng'), {
+      target: { value: 'nguyen' },
+    })
+
+    expect(useListAdminBuyerWithdrawals).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'nguyen' }),
+    )
+    await waitFor(function () {
+      expect(useListAdminBuyerWithdrawals).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'nguyen' }),
+      )
+    })
+  })
+
+  it('không cho bấm ra ngoài đóng hộp duyệt khi mutation đang chờ', async function () {
+    let approvePending = false
+    approveMutateAsync.mockImplementation(function () {
+      approvePending = true
+      return new Promise(function () {})
+    })
+    vi.mocked(useApproveBuyerWithdrawal).mockImplementation(function () {
+      return {
+        mutateAsync: approveMutateAsync,
+        isPending: approvePending,
+      } as unknown as ReturnType<typeof useApproveBuyerWithdrawal>
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <AdminBuyerWithdrawalsTab />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt đã chuyển khoản' }))
+    expect(screen.getByRole('heading', { name: 'Xác nhận đã chuyển khoản cho khách' })).toBeTruthy()
+    expect(screen.getByLabelText('Đóng hộp thoại')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Ghi chú đối soát chuyển khoản'), {
+      target: { value: 'Đã đối soát sao kê và chuyển khoản cho khách' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã chuyển khoản' }))
+    await waitFor(function () {
+      expect(approveMutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <AdminBuyerWithdrawalsTab />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByLabelText('Đóng hộp thoại')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Xác nhận đã chuyển khoản cho khách' })).toBeTruthy()
+  })
 })

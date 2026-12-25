@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   getListPaymentTransactionsQueryKey,
@@ -41,6 +41,8 @@ import type { ListRefundRequestsParams } from '@generated/model/listRefundReques
 import type { RefundRequestResponse } from '@generated/model/refundRequestResponse'
 
 const PAGE_SIZE = 15
+
+const SEARCH_DEBOUNCE_MS = 400
 
 type RefundStatusFilter = 'ALL' | ListRefundRequestsStatus
 
@@ -138,8 +140,22 @@ export default function AdminRefundRequestsTab() {
 
   const [statusFilter, setStatusFilter] = useState<RefundStatusFilter>('ALL')
   const [sourceFilter, setSourceFilter] = useState<RefundSourceFilter>('ALL')
+  const [searchInput, setSearchInput] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(0)
+
+  // Chỉ gọi API khi admin ngừng gõ, không bắn request theo từng phím.
+  useEffect(
+    function () {
+      const timer = window.setTimeout(function () {
+        setSearchQuery(searchInput)
+      }, SEARCH_DEBOUNCE_MS)
+      return function () {
+        window.clearTimeout(timer)
+      }
+    },
+    [searchInput],
+  )
 
   const [approveTarget, setApproveTarget] = useState<RefundRequestResponse | null>(null)
   const [approveNote, setApproveNote] = useState('')
@@ -178,6 +194,16 @@ export default function AdminRefundRequestsTab() {
   let totalPages = Math.ceil(total / PAGE_SIZE)
   if (totalPages < 1) {
     totalPages = 1
+  }
+
+  // Xử lý xong item cuối của trang cuối làm tổng giảm: nếu trang hiện tại vượt
+  // tổng số trang mới, tự lùi về trang hợp lệ cuối cùng thay vì để admin kẹt ở
+  // màn "Chưa có yêu cầu hoàn tiền" không có thanh phân trang để quay lại.
+  // Điều chỉnh state ngay trong render (pattern "adjusting state when data
+  // changes" của React docs) thay vì useEffect để không tạo render cascade.
+  const safePage = Math.min(page, totalPages - 1)
+  if (safePage !== page) {
+    setPage(safePage)
   }
 
   function openApproveModal(req: RefundRequestResponse) {
@@ -358,9 +384,9 @@ export default function AdminRefundRequestsTab() {
             <input
               type="search"
               aria-label="Tìm kiếm yêu cầu hoàn tiền"
-              value={searchQuery}
+              value={searchInput}
               onChange={function (event) {
-                setSearchQuery(event.target.value)
+                setSearchInput(event.target.value)
                 setPage(0)
               }}
               placeholder="Mã đơn, mã GD, email, tên, lý do..."
@@ -548,7 +574,11 @@ export default function AdminRefundRequestsTab() {
 
       {/* Modal duyệt hoàn tiền về ví */}
       {approveTarget !== null && (
-        <Modal title="Duyệt hoàn tiền về ví khách hàng" onClose={closeApproveModal} closeOnBackdrop>
+        <Modal
+          title="Duyệt hoàn tiền về ví khách hàng"
+          onClose={closeApproveModal}
+          closeOnBackdrop={approveMutation.isPending === false}
+        >
           <form onSubmit={handleConfirmApprove} className="mt-4 space-y-4">
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 text-xs dark:border-emerald-500/25 dark:bg-emerald-500/10">
               <p className="font-bold text-emerald-900 dark:text-emerald-200">
@@ -621,7 +651,11 @@ export default function AdminRefundRequestsTab() {
 
       {/* Modal từ chối yêu cầu hoàn tiền */}
       {rejectTarget !== null && (
-        <Modal title="Từ chối yêu cầu hoàn tiền" onClose={closeRejectModal} closeOnBackdrop>
+        <Modal
+          title="Từ chối yêu cầu hoàn tiền"
+          onClose={closeRejectModal}
+          closeOnBackdrop={rejectMutation.isPending === false}
+        >
           <form onSubmit={handleConfirmReject} className="mt-4 space-y-4">
             <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 text-xs dark:border-rose-500/25 dark:bg-rose-500/10">
               <p className="font-bold text-rose-900 dark:text-rose-200">

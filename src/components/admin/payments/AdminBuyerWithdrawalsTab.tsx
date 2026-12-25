@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   getListAdminBuyerWithdrawalsQueryKey,
@@ -49,6 +49,8 @@ import type { ListAdminBuyerWithdrawalsParams } from '@generated/model/listAdmin
 
 const PAGE_SIZE = 15
 
+const SEARCH_DEBOUNCE_MS = 400
+
 type BuyerWithdrawalStatusFilter = 'ALL' | ListAdminBuyerWithdrawalsStatus
 
 const STATUS_FILTERS: { value: BuyerWithdrawalStatusFilter; label: string }[] = [
@@ -89,8 +91,22 @@ export default function AdminBuyerWithdrawalsTab() {
   const queryClient = useQueryClient()
 
   const [statusFilter, setStatusFilter] = useState<BuyerWithdrawalStatusFilter>('ALL')
+  const [searchInput, setSearchInput] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(0)
+
+  // Chỉ gọi API khi admin ngừng gõ, không bắn request theo từng phím.
+  useEffect(
+    function () {
+      const timer = window.setTimeout(function () {
+        setSearchQuery(searchInput)
+      }, SEARCH_DEBOUNCE_MS)
+      return function () {
+        window.clearTimeout(timer)
+      }
+    },
+    [searchInput],
+  )
 
   const [approveTarget, setApproveTarget] = useState<AdminBuyerWithdrawalResponse | null>(null)
   const [approveNote, setApproveNote] = useState('')
@@ -126,6 +142,16 @@ export default function AdminBuyerWithdrawalsTab() {
   let totalPages = Math.ceil(total / PAGE_SIZE)
   if (totalPages < 1) {
     totalPages = 1
+  }
+
+  // Xử lý xong item cuối của trang cuối làm tổng giảm: nếu trang hiện tại trả
+  // về rỗng, lùi về trang hợp lệ cuối cùng thay vì để admin kẹt ở màn "Chưa có
+  // yêu cầu rút tiền" không có thanh phân trang để quay lại. Điều chỉnh state
+  // ngay trong render (pattern "adjusting state when data changes" của React
+  // docs) thay vì useEffect để không tạo render cascade.
+  const safePage = Math.min(page, totalPages - 1)
+  if (safePage !== page) {
+    setPage(safePage)
   }
 
   async function handleCopyAccountNumber(accountNumber: string | undefined) {
@@ -295,9 +321,9 @@ export default function AdminBuyerWithdrawalsTab() {
             <input
               type="search"
               aria-label="Tìm kiếm yêu cầu rút tiền khách hàng"
-              value={searchQuery}
+              value={searchInput}
               onChange={function (event) {
-                setSearchQuery(event.target.value)
+                setSearchInput(event.target.value)
                 setPage(0)
               }}
               placeholder="Email, tên, STK, chủ TK, ngân hàng..."
@@ -513,7 +539,7 @@ export default function AdminBuyerWithdrawalsTab() {
         <Modal
           title="Xác nhận đã chuyển khoản cho khách"
           onClose={closeApproveModal}
-          closeOnBackdrop
+          closeOnBackdrop={approveMutation.isPending === false}
         >
           <form onSubmit={handleConfirmApprove} className="mt-4 space-y-4">
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 text-xs dark:border-emerald-500/25 dark:bg-emerald-500/10">
@@ -582,7 +608,11 @@ export default function AdminBuyerWithdrawalsTab() {
 
       {/* Modal từ chối lệnh rút tiền */}
       {rejectTarget !== null && (
-        <Modal title="Từ chối lệnh rút tiền khách hàng" onClose={closeRejectModal} closeOnBackdrop>
+        <Modal
+          title="Từ chối lệnh rút tiền khách hàng"
+          onClose={closeRejectModal}
+          closeOnBackdrop={rejectMutation.isPending === false}
+        >
           <form onSubmit={handleConfirmReject} className="mt-4 space-y-4">
             <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
               <p className="font-bold text-amber-900 dark:text-amber-200">

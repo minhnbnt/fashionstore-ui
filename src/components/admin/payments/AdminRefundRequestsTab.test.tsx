@@ -248,4 +248,104 @@ describe('AdminRefundRequestsTab', () => {
       },
     })
   })
+
+  it('tự lùi về trang hợp lệ khi trang hiện tại không còn dữ liệu sau khi xử lý', async function () {
+    // Giả lập admin đã duyệt hết item ở trang cuối: tổng giảm từ 30 xuống 15
+    // (size 15 → chỉ còn 1 trang), trang 1 cũ giờ trả về rỗng.
+    vi.mocked(useListRefundRequests).mockImplementation(function (params?: { page?: number }) {
+      const page = params?.page ?? 0
+      return {
+        data: {
+          status: 200,
+          data: {
+            items: page === 0 ? MOCK_REFUND_REQUESTS : [],
+            total: page === 0 ? 30 : 15,
+            page,
+            size: 15,
+          },
+        },
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListRefundRequests>
+    })
+
+    renderTab()
+
+    expect(screen.getByText('#DH-COD-001')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    // Không được kẹt ở trang rỗng: phải tự lùi về trang 0 và hiện lại danh sách.
+    await waitFor(function () {
+      expect(screen.queryByText('Chưa có yêu cầu hoàn tiền')).toBeNull()
+    })
+    expect(screen.getByText('#DH-COD-001')).toBeTruthy()
+    expect(useListRefundRequests).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }))
+  })
+
+  it('chỉ gọi API tìm kiếm sau khi admin ngừng gõ', async function () {
+    renderTab()
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm yêu cầu hoàn tiền'), {
+      target: { value: 'DH-COD' },
+    })
+
+    expect(useListRefundRequests).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'DH-COD' }),
+    )
+    await waitFor(function () {
+      expect(useListRefundRequests).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'DH-COD' }),
+      )
+    })
+  })
+
+  it('không cho bấm ra ngoài đóng hộp duyệt khi mutation đang chờ', async function () {
+    // Giả lập mutation đang chạy (react-query sẽ đưa isPending=true trong lúc chờ):
+    // khi đó backdrop không được render, admin không thể vô tình đóng hộp.
+    let approvePending = false
+    approveMutateAsync.mockImplementation(function () {
+      approvePending = true
+      return new Promise(function () {})
+    })
+    vi.mocked(useApproveRefundRequest).mockImplementation(function () {
+      return {
+        mutateAsync: approveMutateAsync,
+        isPending: approvePending,
+      } as unknown as ReturnType<typeof useApproveRefundRequest>
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <AdminRefundRequestsTab />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt hoàn về ví' }))
+    expect(screen.getByRole('heading', { name: 'Duyệt hoàn tiền về ví khách hàng' })).toBeTruthy()
+    // Chưa pending → backdrop vẫn đóng được như bình thường.
+    expect(screen.getByLabelText('Đóng hộp thoại')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Ghi chú đối soát hoàn tiền'), {
+      target: { value: 'Đã kiểm tra chứng từ và cộng ví cho khách' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn về ví' }))
+    await waitFor(function () {
+      expect(approveMutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    // isPending=true lan vào render mới: backdrop biến mất, hộp thoại còn nguyên.
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <AdminRefundRequestsTab />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByLabelText('Đóng hộp thoại')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Duyệt hoàn tiền về ví khách hàng' })).toBeTruthy()
+  })
 })

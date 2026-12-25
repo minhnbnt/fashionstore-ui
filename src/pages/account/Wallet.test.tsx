@@ -423,4 +423,102 @@ describe('Wallet page', () => {
       true,
     )
   })
+
+  it('tự lùi về trang hợp lệ khi trang rút tiền hiện tại trả về rỗng', async function () {
+    // Giả lập lệnh rút ở trang cuối vừa bị hủy hết: tổng giảm từ 20 xuống 10
+    // (size 10 → chỉ còn 1 trang), trang 1 cũ giờ trả về rỗng.
+    vi.mocked(useListBuyerWithdrawals).mockImplementation(function (params?: { page?: number }) {
+      const page = params?.page ?? 0
+      return {
+        data: {
+          status: 200,
+          data: {
+            items: page === 0 ? SAMPLE_WITHDRAWALS : [],
+            total: page === 0 ? 20 : 10,
+            page,
+            size: 10,
+          },
+        },
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useListBuyerWithdrawals>
+    })
+
+    renderWallet()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Yêu cầu rút tiền' }))
+    expect(screen.getAllByText('0123456789').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+
+    await waitFor(function () {
+      expect(screen.queryByText('Chưa có yêu cầu rút tiền')).toBeNull()
+    })
+    expect(screen.getAllByText('0123456789').length).toBeGreaterThan(0)
+    expect(useListBuyerWithdrawals).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }))
+  })
+
+  it('hiện lý do và nút thử lại khi không tải được trạng thái tài khoản', async function () {
+    const profileRefetch = vi.fn()
+    vi.mocked(useMe).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new Error('boom'),
+      refetch: profileRefetch,
+    } as unknown as ReturnType<typeof useMe>)
+
+    renderWallet()
+
+    // Không im lặng vô reason: phải giải thích vì sao nút bị khóa.
+    expect(screen.getByText('Không tải được trạng thái tài khoản. Vui lòng thử lại.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Rút tiền' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(profileRefetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('giữ nguyên nội dung đang nhập khi ví refetch nền lỗi (không remount form ngân hàng)', function () {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <Wallet />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật ngân hàng' }))
+    const accountInput = screen.getByLabelText(/Số tài khoản ngân hàng/) as HTMLInputElement
+    expect(accountInput.value).toBe('0123456789')
+
+    fireEvent.change(accountInput, { target: { value: '999888777' } })
+
+    // Người dùng đang gõ dở khi truy vấn ví refetch nền lỗi → data tạm undefined
+    // (wallet?.bank* đều thành undefined). Form không được phép remount mất chữ.
+    vi.mocked(useGetMyWallet).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new Error('network'),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useGetMyWallet>)
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <Wallet />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect((screen.getByLabelText(/Số tài khoản ngân hàng/) as HTMLInputElement).value).toBe(
+      '999888777',
+    )
+  })
 })
