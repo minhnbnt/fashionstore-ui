@@ -243,6 +243,8 @@ describe('Cart — chọn món, tổng tiền và thanh toán (DOM)', () => {
     expect(screen.getByText('Chọn tất cả (2)')).toBeTruthy()
     // Giá giảm so với lúc thêm giỏ
     expect(screen.getByText('Giá đã giảm từ 249.000 ₫ xuống 199.000 ₫')).toBeTruthy()
+    // Còn đủ hàng vẫn hiển thị tồn kho live
+    expect(screen.getByText('Còn 5 sản phẩm')).toBeTruthy()
     // Sắp hết: qty chạm stock
     expect(screen.getByText('Chỉ còn 1 sản phẩm')).toBeTruthy()
     // Hết hàng: checkbox khoá + đè "HẾT HÀNG"
@@ -430,5 +432,98 @@ describe('Cart — chọn món, tổng tiền và thanh toán (DOM)', () => {
 
     expect(screen.getByText('Giỏ đang trống')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Đi mua sắm' }).getAttribute('href')).toBe('/search')
+  })
+
+  it('món vượt tồn kho → không cho chọn thanh toán và có nút giảm về tồn hiện tại', async () => {
+    const user = userEvent.setup()
+    renderCart([
+      {
+        variantId: 'v-over',
+        productId: 'p-over',
+        shopId: 'shop-1',
+        shopName: 'Áo Trắng Store',
+        productName: 'Áo Khoác Dày',
+        imageUrl: null,
+        variantLabel: 'XL / Đen',
+        sku: 'SKU-OVER',
+        unitPrice: 200000,
+        priceAtAdded: 200000,
+        quantity: 4,
+        stockQuantity: 2,
+      },
+    ])
+
+    expect(screen.getByText('Vượt tồn kho · còn 2 sản phẩm')).toBeTruthy()
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Chọn Áo Khoác Dày',
+    }) as HTMLInputElement
+    expect(checkbox.disabled).toBe(true)
+    expect(
+      (summary().getByRole('button', { name: 'Thanh toán (0)' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Giảm về 2' }))
+    expect(updateQuantityMutate).toHaveBeenCalledWith(
+      { variantId: 'v-over', data: { quantity: 2 } },
+      expect.any(Object),
+    )
+  })
+
+  it('thiếu stockQuantity → không khoá nhầm nút tăng số lượng', () => {
+    renderCart([
+      {
+        variantId: 'v-nostock',
+        productId: 'p-nostock',
+        shopId: 'shop-1',
+        shopName: 'Áo Trắng Store',
+        productName: 'Áo Thun Basic',
+        imageUrl: null,
+        variantLabel: 'M / Trắng',
+        sku: 'SKU-NS',
+        unitPrice: 150000,
+        priceAtAdded: 150000,
+        quantity: 1,
+      },
+    ])
+
+    const plus = screen.getByRole('button', { name: 'Tăng số lượng' }) as HTMLButtonElement
+    expect(plus.disabled).toBe(false)
+  })
+
+  it('chống tràn giao diện với tên shop/SKU dài và số lượng lớn', () => {
+    renderCart([
+      {
+        variantId: 'v-long',
+        productId: 'p-long',
+        shopId: 'shop-long',
+        shopName: 'ShopRatDaiKhongCachDeKiemTraChongTranGiaoDienTrenManHinhNho',
+        productName: 'AoRatDaiKhongCachDeKiemTraChongTranGiaoDienTrenManHinhNho',
+        imageUrl: null,
+        variantLabel: 'XXL / XanhDuongRatDai',
+        sku: 'SKU-RAT-DAI-1234567890-ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+        unitPrice: 199000,
+        priceAtAdded: 249000,
+        quantity: 1234,
+        stockQuantity: 2000,
+      },
+    ])
+
+    const shopName = screen.getByText('ShopRatDaiKhongCachDeKiemTraChongTranGiaoDienTrenManHinhNho')
+    expect(shopName.className).toContain('truncate')
+
+    const productLink = screen.getByText(
+      'AoRatDaiKhongCachDeKiemTraChongTranGiaoDienTrenManHinhNho',
+    )
+    expect(productLink.className).toContain('break-words')
+
+    const skuLine = screen.getByText(/SKU-RAT-DAI-1234567890-ABCDEFGHIJKLMNOPQRSTUVWXYZ/)
+    expect(skuLine.className).toContain('break-words')
+
+    const qtyText = screen.getByText('1234')
+    expect(qtyText.className).toContain('min-w-8')
+    expect(qtyText.className.split(/\s+/)).not.toContain('w-8')
+
+    const priceChangeLine = screen.getByText(/Giá đã giảm từ/)
+    expect(priceChangeLine.className).toContain('flex-wrap')
   })
 })

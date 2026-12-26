@@ -74,8 +74,8 @@ describe('stockState', () => {
     expect(stockState({ quantity: 5, stockQuantity: 5 })).toBe('low')
   })
 
-  it('qua ton van tinh la sap het', () => {
-    expect(stockState({ quantity: 6, stockQuantity: 5 })).toBe('low')
+  it('qua ton tinh la vuot ton', () => {
+    expect(stockState({ quantity: 6, stockQuantity: 5 })).toBe('over')
   })
 
   it('het hang khi ton bang 0', () => {
