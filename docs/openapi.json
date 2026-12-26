@@ -906,7 +906,7 @@
       "put": {
         "tags": ["Shop - Products"],
         "summary": "Sửa product",
-        "description": "Id product phải thuộc đúng shop trên path, không là 404. Field null = giữ nguyên.",
+        "description": "Id product phải thuộc đúng shop trên path, không là 404. Field null = giữ nguyên. Shop chưa uy tín đổi nội dung (tên, mô tả, danh mục, ảnh/video mới...) thì sản phẩm về PENDING chờ duyệt lại.",
         "operationId": "update_1",
         "parameters": [
           {
@@ -24570,7 +24570,7 @@
       "get": {
         "tags": ["Public - Payments"],
         "summary": "Danh sách phương thức thanh toán khả dụng",
-        "description": "Trả về các cổng thanh toán đang bật kèm hạn mức COD và số phút giữ đơn chờ thanh toán.",
+        "description": "Trả về các cổng thanh toán đang bật kèm hạn mức COD và số giây giữ đơn chờ thanh toán.",
         "operationId": "listPaymentMethods",
         "responses": {
           "200": {
@@ -31361,13 +31361,11 @@
             "example": 5000,
             "minimum": 0
           },
-          "paymentHoldMinutes": {
+          "paymentHoldSeconds": {
             "type": "integer",
             "format": "int32",
-            "description": "Số phút giữ đơn chờ thanh toán online (5-1440), bỏ trống = không đổi",
-            "example": 15,
-            "maximum": 1440,
-            "minimum": 5
+            "description": "Số giây giữ đơn chờ thanh toán online, bỏ trống = không đổi",
+            "example": 900
           },
           "autoCompleteDays": {
             "type": "integer",
@@ -31435,11 +31433,11 @@
             "description": "Phí cộng thêm mỗi món vượt số món cơ bản, VND",
             "example": 5000
           },
-          "paymentHoldMinutes": {
+          "paymentHoldSeconds": {
             "type": "integer",
             "format": "int32",
-            "description": "Số phút giữ đơn chờ thanh toán online",
-            "example": 15
+            "description": "Số giây giữ đơn chờ thanh toán online",
+            "example": 900
           },
           "autoCompleteDays": {
             "type": "integer",
@@ -34242,7 +34240,19 @@
           "refundAmount": {
             "type": "integer",
             "format": "int64",
-            "description": "Số tiền cần hoàn hoặc đã hoàn (VND)",
+            "description": "Số tiền cần hoàn đang chờ xử lý (VND)",
+            "example": 0
+          },
+          "refundedAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số tiền đã hoàn thực tế (VND)",
+            "example": 0
+          },
+          "remainingAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số tiền còn thiếu cần chuyển bổ sung sau khi trừ phần đã hoàn (VND)",
             "example": 0
           },
           "refundReason": {
@@ -34822,7 +34832,7 @@
         "properties": {
           "keyword": {
             "type": "string",
-            "description": "Từ hoặc cụm từ, khớp nguyên từ, không phân biệt hoa thường",
+            "description": "Từ hoặc cụm từ, khớp nguyên từ, không phân biệt hoa thường, bắt cả khi bỏ dấu hoặc chèn ký tự",
             "example": "replica",
             "maxLength": 100,
             "minLength": 2
@@ -35649,7 +35659,12 @@
           "refundAmount": {
             "type": "integer",
             "format": "int64",
-            "description": "Số tiền cần hoàn hoặc đã hoàn (VND)"
+            "description": "Số tiền cần hoàn đang chờ xử lý (VND)"
+          },
+          "refundedAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số tiền đã hoàn thực tế lũy kế (VND)"
           },
           "refundReason": {
             "type": "string",
@@ -38098,11 +38113,11 @@
             "description": "Tổng tiền đơn tối đa được phép dùng COD, VND; 0 = không giới hạn",
             "example": 10000000
           },
-          "paymentHoldMinutes": {
+          "paymentHoldSeconds": {
             "type": "integer",
             "format": "int32",
-            "description": "Số phút giữ đơn chờ thanh toán trực tuyến trước khi tự động hủy",
-            "example": 15
+            "description": "Số giây giữ đơn chờ thanh toán trực tuyến trước khi tự động hủy",
+            "example": 900
           }
         }
       },

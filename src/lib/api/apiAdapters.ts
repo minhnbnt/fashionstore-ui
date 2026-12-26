@@ -170,6 +170,9 @@ const ERROR_MESSAGES: Record<string, Record<number, string>> = {
     404: 'Mã giảm giá không tồn tại hoặc đã bị gỡ. Vui lòng tải lại trang.',
     409: 'Không thể đặt hàng do mã giảm giá, tồn kho hoặc phương thức thanh toán vừa thay đổi. Vui lòng tải lại trang để kiểm tra lại đơn hàng.',
   },
+  cart: {
+    409: 'Số lượng vượt quá tồn kho hiện tại. Vui lòng kiểm tra lại giỏ hàng.',
+  },
   adminVoucher: {
     400: 'Dữ liệu mã giảm giá chưa hợp lệ. Kiểm tra mã, mức giảm và thời gian hiệu lực.',
     403: 'Bạn không có quyền quản lý mã giảm giá.',

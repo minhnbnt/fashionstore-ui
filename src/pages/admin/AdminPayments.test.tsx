@@ -634,4 +634,37 @@ describe('AdminPayments', () => {
       )
     })
   })
+
+  it('tách riêng nhãn Chờ hoàn và Đã hoàn khi giao dịch có cả refundAmount và refundedAmount', function () {
+    const partialRefundTx = {
+      ...MOCK_TRANSACTIONS[1],
+      id: 'tx-partial',
+      txnRef: 'NET261126PART',
+      refundStatus: 'PENDING',
+      refundAmount: 30000,
+      refundedAmount: 40000,
+    }
+    vi.mocked(useListPaymentTransactions).mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          items: [partialRefundTx],
+          total: 1,
+          page: 0,
+          size: 15,
+        },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useListPaymentTransactions>)
+
+    renderPage('/admin/payments?tab=transactions')
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao dịch VietQR' }))
+
+    expect(screen.getByText(/Chờ hoàn:\s*30\.000\s*₫/)).toBeTruthy()
+    expect(screen.getByText(/Đã hoàn:\s*40\.000\s*₫/)).toBeTruthy()
+    expect(screen.queryByText(/^Hoàn:/)).toBeNull()
+  })
 })

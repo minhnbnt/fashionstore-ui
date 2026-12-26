@@ -55,9 +55,13 @@ function FreeShipHint(props: { quote: ShopCheckoutPreview }) {
 
   return (
     <div className="mt-2 text-xs">
-      <p className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-        <Truck size={14} weight="fill" className="shrink-0 text-blue-700 dark:text-sky-300" />
-        <span>
+      <p className="flex items-start gap-1.5 text-zinc-600 dark:text-zinc-300">
+        <Truck
+          size={14}
+          weight="fill"
+          className="mt-0.5 shrink-0 text-blue-700 dark:text-sky-300"
+        />
+        <span className="min-w-0 break-words">
           Mua thêm{' '}
           <strong className="font-extrabold text-blue-700 tabular-nums dark:text-sky-300">
             {formatVnd(amountToFreeShip)}
@@ -98,9 +102,10 @@ export default function Cart() {
   const [pendingWishlistVariantId, setPendingWishlistVariantId] = useState<string | null>(null)
   const navigate = useNavigate()
 
-  // Nhom theo shop theo dac ta 1.4.1, mon het hang khong the chon.
+  // Nhom theo shop theo dac ta 1.4.1, mon het hang hoac vuot ton khong the chon.
   const selectable = items.filter(function (item) {
-    return stockState(item) !== 'out'
+    const state = stockState(item)
+    return state !== 'out' && state !== 'over'
   })
   const selected = selectable.filter(function (item) {
     return excluded.includes(item.variantId ?? '') === false
@@ -149,7 +154,8 @@ export default function Cart() {
   function toggleShop(group: CartShopGroup) {
     const ids: string[] = []
     for (const item of group.items) {
-      if (item.variantId !== undefined && stockState(item) !== 'out') {
+      const state = stockState(item)
+      if (item.variantId !== undefined && state !== 'out' && state !== 'over') {
         ids.push(item.variantId)
       }
     }
@@ -376,7 +382,8 @@ export default function Cart() {
               let shopSubtotal = 0
               for (const item of group.items) {
                 const vId = item.variantId ?? ''
-                if (item.variantId !== undefined && stockState(item) !== 'out') {
+                const itemState = stockState(item)
+                if (item.variantId !== undefined && itemState !== 'out' && itemState !== 'over') {
                   shopIds.push(item.variantId)
                   if (excluded.includes(vId) === false) {
                     shopSubtotal += (item.unitPrice ?? 0) * (item.quantity ?? 0)
@@ -393,23 +400,25 @@ export default function Cart() {
               return (
                 <div key={group.shopId}>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-2 dark:border-white/10">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-semibold">
                       <input
                         type="checkbox"
                         checked={shopSelected}
                         onChange={function () {
                           toggleShop(group)
                         }}
-                        className="h-4 w-4 cursor-pointer accent-blue-600"
+                        className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
                       />
                       <Storefront
                         size={16}
                         weight="bold"
-                        className="text-blue-700 dark:text-sky-300"
+                        className="shrink-0 text-blue-700 dark:text-sky-300"
                       />
-                      {group.shopName}
+                      <span className="truncate" title={group.shopName}>
+                        {group.shopName}
+                      </span>
                     </label>
-                    <div className="flex items-center gap-3 text-xs tabular-nums">
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
                       <span className="text-zinc-500 dark:text-zinc-400">
                         {group.items.length} sản phẩm
                       </span>
@@ -424,10 +433,12 @@ export default function Cart() {
                     {group.items.map(function (item) {
                       const variantId = item.variantId ?? ''
                       const quantity = item.quantity ?? 0
+                      const hasStock = item.stockQuantity !== undefined
                       const stock = item.stockQuantity ?? 0
                       const unitPrice = item.unitPrice ?? 0
                       const state = stockState(item)
-                      const isSelected = state !== 'out' && excluded.includes(variantId) === false
+                      const isBlocked = state === 'out' || state === 'over'
+                      const isSelected = !isBlocked && excluded.includes(variantId) === false
                       const priceChange = classifyPriceChange(item)
                       const priceAtAdded = item.priceAtAdded ?? 0
                       const favorited = wishlist.isFavorited(item.productId)
@@ -438,7 +449,7 @@ export default function Cart() {
                       const isMovingItem =
                         wishlist.toggle.isPending && pendingWishlistVariantId === variantId
 
-                      let rowClass = 'flex gap-3 py-4'
+                      let rowClass = 'flex items-start gap-3 py-4'
                       if (state === 'out') {
                         rowClass += ' opacity-60'
                       }
@@ -457,7 +468,7 @@ export default function Cart() {
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            disabled={state === 'out'}
+                            disabled={isBlocked}
                             onChange={() => toggle(variantId)}
                             aria-label={`Chọn ${item.productName ?? ''}`}
                             className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
@@ -502,103 +513,132 @@ export default function Cart() {
                             )}
                           </div>
 
-                          <div className="min-w-0 flex-1">
-                            {item.productId !== undefined && (
-                              <Link
-                                to={`/product/${item.productId}`}
-                                className="line-clamp-2 font-bold transition hover:text-blue-700 dark:hover:text-sky-300"
-                                title={item.productName}
-                              >
-                                {item.productName}
-                              </Link>
-                            )}
-                            {item.productId === undefined && (
-                              <p className="line-clamp-2 font-bold">{item.productName}</p>
-                            )}
-                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                              {item.variantLabel} · SKU {item.sku}
-                            </p>
-                            <p className="mt-1 text-sm font-semibold tabular-nums">
-                              {formatVnd(unitPrice)}
-                            </p>
-
-                            {priceChange === 'decreased' && (
-                              <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
-                                <TrendDown size={14} weight="bold" />
-                                Giá đã giảm từ {formatVnd(priceAtAdded)} xuống{' '}
+                          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                            <div className="min-w-0 flex-1">
+                              {item.productId !== undefined && (
+                                <Link
+                                  to={`/product/${item.productId}`}
+                                  className="line-clamp-2 font-bold break-words transition hover:text-blue-700 dark:hover:text-sky-300"
+                                  title={item.productName}
+                                >
+                                  {item.productName}
+                                </Link>
+                              )}
+                              {item.productId === undefined && (
+                                <p className="line-clamp-2 font-bold break-words">
+                                  {item.productName}
+                                </p>
+                              )}
+                              <p className="text-sm break-words text-zinc-500 dark:text-zinc-400">
+                                {item.variantLabel} · SKU {item.sku}
+                              </p>
+                              <p className="mt-1 text-sm font-semibold tabular-nums">
                                 {formatVnd(unitPrice)}
                               </p>
-                            )}
-                            {priceChange === 'increased' && (
-                              <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-600 tabular-nums dark:text-amber-400">
-                                <TrendUp size={14} weight="bold" />
-                                Giá đã tăng từ {formatVnd(priceAtAdded)} lên {formatVnd(unitPrice)}
-                              </p>
-                            )}
 
-                            {state === 'out' && (
-                              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                                Hết hàng
-                              </p>
-                            )}
-                            {state === 'low' && (
-                              <p className="mt-1 text-xs text-amber-600 tabular-nums dark:text-amber-400">
-                                Chỉ còn {stock} sản phẩm
-                              </p>
-                            )}
+                              {priceChange === 'decreased' && (
+                                <p className="mt-1 flex flex-wrap items-center gap-1 text-xs font-semibold break-words text-emerald-600 tabular-nums dark:text-emerald-400">
+                                  <TrendDown size={14} weight="bold" className="shrink-0" />
+                                  Giá đã giảm từ {formatVnd(priceAtAdded)} xuống{' '}
+                                  {formatVnd(unitPrice)}
+                                </p>
+                              )}
+                              {priceChange === 'increased' && (
+                                <p className="mt-1 flex flex-wrap items-center gap-1 text-xs font-semibold break-words text-amber-600 tabular-nums dark:text-amber-400">
+                                  <TrendUp size={14} weight="bold" className="shrink-0" />
+                                  Giá đã tăng từ {formatVnd(priceAtAdded)} lên{' '}
+                                  {formatVnd(unitPrice)}
+                                </p>
+                              )}
 
-                            <div className="mt-2 flex items-center gap-2">
-                              <div className="flex items-center rounded-full border border-zinc-300 bg-white/80 dark:border-white/15 dark:bg-white/10">
+                              {state === 'out' && (
+                                <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                                  Hết hàng
+                                </p>
+                              )}
+                              {state === 'over' && (
+                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <p className="text-xs font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                                    Vượt tồn kho · còn {stock} sản phẩm
+                                  </p>
+                                  <button
+                                    type="button"
+                                    disabled={isUpdatingItem}
+                                    onClick={() => handleUpdateQty(variantId, stock)}
+                                    className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
+                                  >
+                                    Giảm về {stock}
+                                  </button>
+                                </div>
+                              )}
+                              {state === 'low' && (
+                                <p className="mt-1 text-xs text-amber-600 tabular-nums dark:text-amber-400">
+                                  Chỉ còn {stock} sản phẩm
+                                </p>
+                              )}
+                              {state === 'ok' && hasStock && (
+                                <p className="mt-1 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                                  Còn {stock} sản phẩm
+                                </p>
+                              )}
+
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <div className="flex items-center rounded-full border border-zinc-300 bg-white/80 dark:border-white/15 dark:bg-white/10">
+                                  <button
+                                    type="button"
+                                    aria-label="Giảm số lượng"
+                                    disabled={quantity <= 1 || state === 'out' || isUpdatingItem}
+                                    onClick={() => handleUpdateQty(variantId, quantity - 1)}
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10"
+                                  >
+                                    <Minus size={14} weight="bold" />
+                                  </button>
+                                  <span className="min-w-8 px-1 text-center text-sm font-semibold tabular-nums">
+                                    {quantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label="Tăng số lượng"
+                                    disabled={
+                                      (hasStock && quantity >= stock) ||
+                                      state === 'out' ||
+                                      isUpdatingItem
+                                    }
+                                    onClick={() => handleUpdateQty(variantId, quantity + 1)}
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10"
+                                  >
+                                    <Plus size={14} weight="bold" />
+                                  </button>
+                                </div>
+
                                 <button
                                   type="button"
-                                  aria-label="Giảm số lượng"
-                                  disabled={quantity <= 1 || state === 'out' || isUpdatingItem}
-                                  onClick={() => handleUpdateQty(variantId, quantity - 1)}
-                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10"
+                                  aria-label="Chuyển sang Yêu thích"
+                                  disabled={isMovingItem || isRemovingItem}
+                                  onClick={function () {
+                                    moveToWishlist(item)
+                                  }}
+                                  className={heartClass}
                                 >
-                                  <Minus size={14} weight="bold" />
+                                  <Heart size={16} weight={heartWeight} />
                                 </button>
-                                <span className="w-8 text-center text-sm font-semibold tabular-nums">
-                                  {quantity}
-                                </span>
+
                                 <button
                                   type="button"
-                                  aria-label="Tăng số lượng"
-                                  disabled={quantity >= stock || state === 'out' || isUpdatingItem}
-                                  onClick={() => handleUpdateQty(variantId, quantity + 1)}
-                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10"
+                                  aria-label="Xoá sản phẩm"
+                                  disabled={isRemovingItem}
+                                  onClick={() => handleRemove(variantId)}
+                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-rose-500/10"
                                 >
-                                  <Plus size={14} weight="bold" />
+                                  <Trash size={16} />
                                 </button>
                               </div>
-
-                              <button
-                                type="button"
-                                aria-label="Chuyển sang Yêu thích"
-                                disabled={isMovingItem || isRemovingItem}
-                                onClick={function () {
-                                  moveToWishlist(item)
-                                }}
-                                className={heartClass}
-                              >
-                                <Heart size={16} weight={heartWeight} />
-                              </button>
-
-                              <button
-                                type="button"
-                                aria-label="Xoá sản phẩm"
-                                disabled={isRemovingItem}
-                                onClick={() => handleRemove(variantId)}
-                                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-rose-500/10"
-                              >
-                                <Trash size={16} />
-                              </button>
                             </div>
-                          </div>
 
-                          <p className="shrink-0 text-right font-bold tabular-nums">
-                            {formatVnd(unitPrice * quantity)}
-                          </p>
+                            <p className="shrink-0 text-left font-bold tabular-nums sm:text-right">
+                              {formatVnd(unitPrice * quantity)}
+                            </p>
+                          </div>
                         </li>
                       )
                     })}

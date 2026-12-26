@@ -64,6 +64,7 @@ import {
   canCancel,
   canConfirmReceipt,
   orderStatusMeta,
+  paymentMethodLabel,
   paymentStatusLabel,
   returnStatusMeta,
 } from '@/lib/order/orderStatus'
@@ -682,7 +683,7 @@ export default function OrderDetail() {
               {Boolean(order.paymentStatus) && (
                 <div className="space-y-1.5">
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Thanh toán: {order.paymentMethod ?? 'COD'} —{' '}
+                    Thanh toán: {paymentMethodLabel(order.paymentMethod)} —{' '}
                     {paymentStatusLabel(order.paymentStatus)}
                   </p>
                   {order.paymentStatus === 'REFUND_PENDING' && (

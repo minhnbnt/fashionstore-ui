@@ -17,7 +17,11 @@ export interface DirectTryOnInput {
   personFile: File
   garmentImageUrl: string
   mode: TryOnMode
+  extraRequest?: string
   onStatus?: (status: TryOnStatus) => void
+  /** Nhận số giây dự kiến từ GET /api/try-on/eta để trang hiển thị thanh progress
+   *  chạy theo thời gian chờ. Không nhận được eta thì callback không được gọi. */
+  onEtaSeconds?: (seconds: number) => void
 }
 
 export interface DirectTryOnResult {
@@ -84,8 +88,35 @@ function resultUrlFrom(payload: unknown): string | null {
   return null
 }
 
+/** Lấy số giây dự kiến từ GET /api/try-on/eta để trang hiển thị tiến trình theo
+ *  thời gian chờ. Điểm phụ nên mọi lỗi (mạng, 5xx, body lạ) đều nuốt — không bao
+ *  giờ được ảnh hưởng tới luồng try-on chính; timeout 3s để không chặn lần chạy. */
+async function fetchEtaSeconds(
+  backendUrl: string,
+  token: string,
+  onEtaSeconds: (seconds: number) => void,
+): Promise<void> {
+  try {
+    const response = await fetch(backendUrl.replace(/\/+$/, '') + '/api/try-on/eta', {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(3000),
+    })
+    if (response.ok === false) {
+      return
+    }
+    const payload = (await response.json()) as { estimatedSeconds?: unknown }
+    const seconds = payload.estimatedSeconds
+    if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+      onEtaSeconds(seconds)
+    }
+  } catch {
+    // Không lấy được eta — bỏ qua, trang vẫn hiện spinner như cũ.
+  }
+}
+
 /** Tạo ảnh thử đồ qua route POST /api/try-on của ai-backend (JWT ở middleware /api).
- *  Frontend chỉ gửi File ảnh người + link garment + mode; prompt do backend sinh. */
+ *  Frontend chỉ gửi File ảnh người + link garment + mode (+ chỉ dẫn thêm tuỳ chọn);
+ *  prompt do backend ghép từ mode và chỉ dẫn. */
 export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTryOnResult> {
   const { data } = await getAuthClient().getSession()
   const token = data.session?.access_token
@@ -102,8 +133,16 @@ export async function runDirectTryOn(input: DirectTryOnInput): Promise<DirectTry
   form.append('person', input.personFile)
   form.append('garmentUrl', input.garmentImageUrl)
   form.append('mode', input.mode)
+  const extraRequest = input.extraRequest?.trim() ?? ''
+  if (extraRequest !== '') {
+    form.append('extraRequest', extraRequest)
+  }
 
   input.onStatus?.(generatingStatus())
+
+  if (input.onEtaSeconds !== undefined) {
+    await fetchEtaSeconds(config.backendUrl, token, input.onEtaSeconds)
+  }
 
   let routeResponse: Response
   try {

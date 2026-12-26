@@ -14,6 +14,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { PageSkeleton } from '@/components/ui/Skeleton'
+import { etaProgressPercent, etaRemainingSeconds } from '@/lib/ai/tryOnProgress'
 import { inferTryOnMode, runDirectTryOn } from '@/lib/ai/vtonClient'
 import { fallbackImageOnError, takeData, urlOrPlaceholder } from '@/lib/api/apiAdapters'
 import { MAX_IMAGE_BYTES } from '@/lib/api/uploadImage'
@@ -41,6 +42,13 @@ interface UploadedPersonImage {
   filename?: string
   file?: File
   error?: string
+}
+
+/** Eta nhận từ GET /api/try-on/eta (qua onEtaSeconds) kèm mốc thời điểm bắt đầu
+ *  tính — đầu vào cho thanh progress chạy theo thời gian chờ. */
+interface EtaEstimate {
+  seconds: number
+  startedAtMs: number
 }
 
 function getCoverImageUrl(product: ProductResponse): string {
@@ -84,7 +92,12 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
   const [tryOnError, setTryOnError] = useState<string | null>(null)
   const [resultImageUrl, setResultImageUrl] = useState<string | null>(null)
   const [tryOnStatus, setTryOnStatus] = useState<TryOnStatus | null>(null)
+  const [etaEstimate, setEtaEstimate] = useState<EtaEstimate | null>(null)
+  const [nowMs, setNowMs] = useState(function () {
+    return Date.now()
+  })
   const [resultView, setResultView] = useState<'result' | 'original'>('result')
+  const [extraInstruction, setExtraInstruction] = useState('')
   const personPreviewUrlRef = useRef<string | null>(null)
   const resultImageUrlRef = useRef<string | null>(null)
   const tryOnSeqRef = useRef(0)
@@ -100,6 +113,23 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     }
   }, [])
 
+  // Nhịp 0.5s cập nhật elapsed cho thanh progress theo eta — chỉ chạy khi đang tạo
+  // ảnh; dừng ngay khi xong/lỗi/đổi ảnh để không đếm rỗng.
+  useEffect(
+    function () {
+      if (isGenerating === false) {
+        return
+      }
+      const timer = window.setInterval(function () {
+        setNowMs(Date.now())
+      }, 500)
+      return function () {
+        window.clearInterval(timer)
+      }
+    },
+    [isGenerating],
+  )
+
   // Xoá kết quả cũ mỗi khi ảnh người dùng thay đổi/mất đi — tránh hiện
   // kết quả của ảnh trước cho ảnh mới chưa chạy lại. Nếu đang có lượt chạy
   // dở thì hủy luôn: tăng seq để callback của lượt cũ tự bỏ qua kết quả.
@@ -107,6 +137,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     tryOnSeqRef.current += 1
     setIsGenerating(false)
     setTryOnStatus(null)
+    setEtaEstimate(null)
     revokeBlobUrl(resultImageUrlRef.current)
     resultImageUrlRef.current = null
     setResultImageUrl(null)
@@ -287,49 +318,76 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
   let etaText: string | null = null
   let progressPct: number | null = null
   let stepText: string | null = null
-  if (tryOnStatus !== null) {
-    if (tryOnStatus.stage === 'pending') {
-      loadingTitle = 'Đang xếp hàng chờ xử lý…'
-      if (tryOnStatus.position !== null) {
-        let sizePart = '…'
-        if (tryOnStatus.size !== null) {
-          sizePart = String(tryOnStatus.size)
-        }
-        loadingSub =
-          'Máy chủ đang xử lý yêu cầu khác, bạn đang ở vị trí ' +
-          tryOnStatus.position +
-          '/' +
-          sizePart +
-          '.'
-      } else {
-        loadingSub = 'Máy chủ đang xử lý yêu cầu khác, giữ nguyên trang này nhé.'
+  let elapsedSeconds = 0
+  if (etaEstimate !== null) {
+    elapsedSeconds = Math.max(0, (nowMs - etaEstimate.startedAtMs) / 1000)
+  }
+  let generatingEta: number | null = null
+  let generatingProgress: number | null = null
+  let generatingStepDesc: string | null = null
+  if (tryOnStatus !== null && tryOnStatus.stage === 'pending') {
+    loadingTitle = 'Đang xếp hàng chờ xử lý…'
+    if (tryOnStatus.position !== null) {
+      let sizePart = '…'
+      if (tryOnStatus.size !== null) {
+        sizePart = String(tryOnStatus.size)
       }
-      if (tryOnStatus.eta !== null) {
-        etaText = '≈ ' + Math.round(tryOnStatus.eta) + ' giây'
-      }
+      loadingSub =
+        'Máy chủ đang xử lý yêu cầu khác, bạn đang ở vị trí ' +
+        tryOnStatus.position +
+        '/' +
+        sizePart +
+        '.'
+    } else {
+      loadingSub = 'Máy chủ đang xử lý yêu cầu khác, giữ nguyên trang này nhé.'
     }
-    if (tryOnStatus.stage === 'generating') {
-      loadingTitle = 'Đang tạo ảnh thử đồ…'
-      if (tryOnStatus.eta !== null) {
-        loadingSub = 'Sắp xong rồi, giữ nguyên trang này nhé.'
-        etaText = 'còn ≈ ' + Math.round(tryOnStatus.eta) + ' giây'
-      }
-      if (tryOnStatus.progress !== null) {
-        let pct = Math.round(tryOnStatus.progress * 100)
-        if (pct > 100) {
-          pct = 100
-        }
-        if (pct < 0) {
-          pct = 0
-        }
-        progressPct = pct
-        let prefix = ''
-        if (tryOnStatus.stepDesc !== null) {
-          prefix = tryOnStatus.stepDesc + ' — '
-        }
-        stepText = prefix + progressPct + '%'
-      }
+    if (tryOnStatus.eta !== null) {
+      etaText = 'khoảng ' + Math.round(tryOnStatus.eta) + ' giây'
     }
+  }
+  if (tryOnStatus !== null && tryOnStatus.stage === 'generating') {
+    loadingTitle = 'Đang tạo ảnh thử đồ…'
+    generatingEta = tryOnStatus.eta
+    generatingProgress = tryOnStatus.progress
+    generatingStepDesc = tryOnStatus.stepDesc
+  }
+  // Chưa nhận status nào (đang chờ onStatus đầu tiên) vẫn tính như đang tạo —
+  // bar theo eta thời gian đứng độc lập, không phụ thuộc status event.
+  const timeDriven =
+    tryOnStatus === null || (tryOnStatus !== null && tryOnStatus.stage === 'generating')
+  // ETA: ưu tiên eta thật từ status event của Gradio (khi có SSE); chưa có thì
+  // đếm ngược theo thời gian chờ so với eta lấy từ GET /api/try-on/eta.
+  if (generatingEta !== null) {
+    loadingSub = 'Sắp xong rồi, giữ nguyên trang này nhé.'
+    etaText = 'còn khoảng ' + Math.round(generatingEta) + ' giây'
+  } else if (timeDriven && etaEstimate !== null) {
+    const remaining = etaRemainingSeconds(elapsedSeconds, etaEstimate.seconds)
+    if (remaining > 0) {
+      etaText = 'còn khoảng ' + remaining + ' giây'
+    } else {
+      loadingSub = 'Sắp xong rồi, giữ nguyên trang này nhé.'
+    }
+  }
+  // Progress: ưu tiên progress_data thật từ Gradio; server vton hiện không gửi
+  // progress_data nên bar chạy theo thời gian là chính. Stage pending (chờ lượt
+  // của người khác) thì không bar — bar theo eta khi xếp hàng là sai.
+  if (generatingProgress !== null) {
+    let pct = Math.round(generatingProgress * 100)
+    if (pct > 100) {
+      pct = 100
+    }
+    if (pct < 0) {
+      pct = 0
+    }
+    progressPct = pct
+    let prefix = ''
+    if (generatingStepDesc !== null) {
+      prefix = generatingStepDesc + ' — '
+    }
+    stepText = prefix + progressPct + '%'
+  } else if (timeDriven && etaEstimate !== null) {
+    progressPct = etaProgressPercent(elapsedSeconds, etaEstimate.seconds)
+    stepText = progressPct + '%'
   }
 
   let ctaNote = 'Bấm nút để tạo ảnh mặc thử.'
@@ -363,6 +421,7 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     setTryOnError(null)
     setResultView('result')
     setTryOnStatus(null)
+    setEtaEstimate(null)
     setIsGenerating(true)
 
     let runner = runDirectTryOn
@@ -371,17 +430,31 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
     }
 
     const mode = inferTryOnMode(product.name ?? '', product.description ?? '')
+    let extraRequest: string | undefined
+    if (extraInstruction.trim() !== '') {
+      extraRequest = extraInstruction.trim()
+    }
     const onStatus = function (status: TryOnStatus) {
       if (tryOnSeqRef.current !== seq) {
         return
       }
       setTryOnStatus(status)
     }
+    const onEtaSeconds = function (seconds: number) {
+      if (tryOnSeqRef.current !== seq) {
+        return
+      }
+      // Đặt cả mốc bắt đầu lẫn "bây giờ" cùng lúc để elapsed khởi đầu = 0.
+      setEtaEstimate({ seconds, startedAtMs: Date.now() })
+      setNowMs(Date.now())
+    }
     runner({
       personFile: readyFile,
       garmentImageUrl: primaryTryOnImageUrl,
       mode,
+      extraRequest,
       onStatus,
+      onEtaSeconds,
     })
       .then(function (result) {
         if (tryOnSeqRef.current !== seq) {
@@ -641,6 +714,29 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
               {personImage.error}
             </p>
           )}
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="tryon-extra-instruction"
+              className="text-[13px] font-bold text-[#17203a] dark:text-white"
+            >
+              Chỉ dẫn thêm (không bắt buộc)
+            </label>
+            <textarea
+              id="tryon-extra-instruction"
+              value={extraInstruction}
+              maxLength={200}
+              rows={2}
+              onChange={function (event) {
+                setExtraInstruction(event.target.value)
+              }}
+              placeholder="vd: giữ nguyên quần jean và giày"
+              className="w-full resize-none rounded-2xl border border-zinc-300 bg-white/80 px-3 py-2 text-xs text-[#17203a] outline-none placeholder:text-zinc-400 focus:border-blue-600 dark:border-white/15 dark:bg-white/10 dark:text-white dark:placeholder:text-zinc-500"
+            />
+            <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Chỉ dẫn thêm chỉ ảnh hưởng ảnh thử đồ, không phải lệnh cứng.
+            </p>
+          </div>
 
           <div className="flex flex-col gap-2">
             <button

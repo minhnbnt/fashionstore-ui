@@ -6,7 +6,7 @@ import {
   useUpdate1,
 } from '@generated/endpoints/shop-products/shop-products'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import SellerEditProductTab from './SellerEditProductTab'
@@ -33,6 +33,12 @@ vi.mock('@generated/endpoints/shop-products/shop-products', () => ({
   useGetDetail: vi.fn(),
   useToggleStatus: vi.fn(),
   useUpdate1: vi.fn(),
+}))
+
+vi.mock('@generated/endpoints/shops/shops', () => ({
+  useMine: vi.fn(() => ({
+    data: { status: 200, data: [{ id: 'shop-1', isTrusted: false }] },
+  })),
 }))
 
 const mutateSpy = vi.fn()
@@ -232,5 +238,26 @@ describe('SellerEditProductTab - validate ảnh Garment khi bật thử đồ �
     expect(firstCall.data.tryOnEnabled).toBe(true)
     expect(firstCall.data.garmentUploadId).toBe('garment-1')
     expect(firstCall.data.garmentUploadIds).toEqual(['garment-1', 'garment-2'])
+  })
+})
+
+describe('SellerEditProductTab - duyệt lại sau khi sửa', () => {
+  it('cảnh báo trước khi sửa, và khóa nút ẩn/hiện khi sản phẩm về chờ duyệt', async function () {
+    mockProductDetail()
+    renderEditTab()
+
+    expect(await screen.findByText(/sẽ đưa sản phẩm về\s+trạng thái chờ duyệt/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tạm ẩn sản phẩm' })).toBeTruthy()
+
+    const options = vi.mocked(useUpdate1).mock.lastCall?.[0] as unknown as {
+      mutation: { onSuccess: (resp: unknown) => void }
+    }
+    act(function () {
+      options.mutation.onSuccess({ status: 200, data: { status: 'PENDING' } })
+    })
+
+    expect(screen.getByText('Chờ duyệt (PENDING)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tạm ẩn sản phẩm' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mở bán lại' })).toBeNull()
   })
 })

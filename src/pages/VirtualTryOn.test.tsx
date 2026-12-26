@@ -2,7 +2,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -199,7 +199,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
 
     expect(await screen.findByText('Đang xếp hàng chờ xử lý…')).toBeTruthy()
     expect(screen.getByText(/vị trí 2\/5/)).toBeTruthy()
-    expect(screen.getByText('≈ 31 giây')).toBeTruthy()
+    expect(screen.getByText('khoảng 31 giây')).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.getByText('Đang xử lý — không cần bấm lại nút này.')).toBeTruthy()
     const ctaDuringLoading = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
@@ -239,7 +239,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(Number(progressBar.getAttribute('value'))).toBe(42)
     expect(Number(progressBar.getAttribute('max'))).toBe(100)
     expect(screen.getByText('Ghép trang phục — 42%')).toBeTruthy()
-    expect(screen.getByText('còn ≈ 12 giây')).toBeTruthy()
+    expect(screen.getByText('còn khoảng 12 giây')).toBeTruthy()
   })
 
   it('status generating không mang progress_data → chỉ spinner với ETA, không render progressbar rỗng', async function () {
@@ -265,7 +265,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
 
     expect(await screen.findByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
-    expect(screen.getByText('còn ≈ 20 giây')).toBeTruthy()
+    expect(screen.getByText('còn khoảng 20 giây')).toBeTruthy()
   })
 
   it('khi runTryOn trả về kết quả → truyền đúng tham số, hiện ảnh kết quả, chuyển Kết quả/Ảnh gốc bằng segmented, Tải ảnh xuống và Thử với ảnh khác', async function () {
@@ -290,6 +290,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(callArg.personFile).toBe(personFile)
     expect(callArg.garmentImageUrl).toBe('https://assets.test/garment-p1.png')
     expect(callArg.mode).toBe('top')
+    expect(callArg.extraRequest).toBeUndefined()
     expect(typeof callArg.onStatus).toBe('function')
 
     const resultImg = (await screen.findByAltText('Ảnh kết quả mặc thử')) as HTMLImageElement
@@ -319,6 +320,25 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     expect(screen.queryByAltText('Ảnh kết quả mặc thử')).toBeNull()
     const ctaAfterReset = screen.getByRole('button', { name: CTA_NAME }) as HTMLButtonElement
     expect(ctaAfterReset.disabled).toBe(true)
+  })
+
+  it('nhập chỉ dẫn thêm vào ô tuỳ chọn → gửi kèm extraRequest cho runTryOn', async function () {
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-res',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    expect(screen.getByText('Chỉ dẫn thêm (không bắt buộc)')).toBeTruthy()
+    await user.type(screen.getByLabelText('Chỉ dẫn thêm (không bắt buộc)'), 'giữ nguyên quần jean')
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(runTryOnMock).toHaveBeenCalledTimes(1)
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.extraRequest).toBe('giữ nguyên quần jean')
+    expect(callArg.mode).toBe('top')
   })
 
   it('khi sản phẩm có nhiều ảnh Garment → hiển thị danh sách mẫu trang phục và gửi đúng garmentImageUrl của mẫu đã chọn cho runTryOn', async function () {
@@ -495,7 +515,7 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     }) as HTMLProgressElement
     expect(Number(progressBar.getAttribute('value'))).toBe(100)
     expect(screen.getByText('Ghép trang phục — 100%')).toBeTruthy()
-    expect(screen.getByText('còn ≈ 13 giây')).toBeTruthy()
+    expect(screen.getByText('còn khoảng 13 giây')).toBeTruthy()
   })
 
   it('status pending có ETA thập phân → làm tròn ETA trong badge chờ', async function () {
@@ -520,7 +540,123 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     await user.click(screen.getByRole('button', { name: CTA_NAME }))
 
     expect(await screen.findByText('Đang xếp hàng chờ xử lý…')).toBeTruthy()
-    expect(screen.getByText('≈ 31 giây')).toBeTruthy()
+    expect(screen.getByText('khoảng 31 giây')).toBeTruthy()
+  })
+
+  it('nhận eta từ onEtaSeconds → thanh progress chạy theo thời gian chờ kèm đếm ngược, chặn trần 95% rồi đổi câu chờ', async function () {
+    vi.useFakeTimers()
+    try {
+      const runTryOnMock = vi.fn(function (input: DirectTryOnInput) {
+        if (input.onStatus !== undefined) {
+          input.onStatus({
+            stage: 'generating',
+            position: null,
+            size: null,
+            eta: null,
+            progress: null,
+            stepDesc: null,
+          })
+        }
+        if (input.onEtaSeconds !== undefined) {
+          input.onEtaSeconds(20)
+        }
+        return new Promise<DirectTryOnResult>(function () {})
+      })
+      renderTryOnPage({ runTryOn: runTryOnMock })
+
+      dropPersonFile(makeImageFile())
+      fireEvent.click(screen.getByRole('button', { name: CTA_NAME }))
+
+      expect(screen.getByText('Đang tạo ảnh thử đồ…')).toBeTruthy()
+      const progressBar = screen.getByRole('progressbar', {
+        name: 'Tiến trình tạo ảnh thử đồ',
+      }) as HTMLProgressElement
+      expect(Number(progressBar.getAttribute('value'))).toBe(0)
+      expect(screen.getByText('còn khoảng 20 giây')).toBeTruthy()
+
+      // Sau 10 giây: bar bò đúng nhịp ease-out và pill đếm ngược giảm dần.
+      await act(async function () {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      expect(Number(progressBar.getAttribute('value'))).toBe(53)
+      expect(screen.getByText('còn khoảng 10 giây')).toBeTruthy()
+
+      // Chờ quá xa eta: kẹp trần 95%, đếm ngược về 0 → đổi câu chờ, pill biến mất.
+      await act(async function () {
+        await vi.advanceTimersByTimeAsync(120_000)
+      })
+      expect(Number(progressBar.getAttribute('value'))).toBe(95)
+      expect(screen.queryByText(/còn khoảng/)).toBeNull()
+      expect(screen.getByText('Sắp xong rồi, giữ nguyên trang này nhé.')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('eta từ onEtaSeconds của lượt cũ không đọng lại khi chạy lượt mới', async function () {
+    vi.useFakeTimers()
+    try {
+      let resolveSecondRun: (result: DirectTryOnResult) => void = function () {}
+      const runTryOnMock = vi
+        .fn()
+        .mockImplementationOnce(function (input: DirectTryOnInput) {
+          if (input.onStatus !== undefined) {
+            input.onStatus({
+              stage: 'generating',
+              position: null,
+              size: null,
+              eta: null,
+              progress: null,
+              stepDesc: null,
+            })
+          }
+          if (input.onEtaSeconds !== undefined) {
+            input.onEtaSeconds(20)
+          }
+          return new Promise<DirectTryOnResult>(function () {})
+        })
+        .mockImplementationOnce(function (input: DirectTryOnInput) {
+          if (input.onStatus !== undefined) {
+            input.onStatus({
+              stage: 'generating',
+              position: null,
+              size: null,
+              eta: null,
+              progress: null,
+              stepDesc: null,
+            })
+          }
+          if (input.onEtaSeconds !== undefined) {
+            input.onEtaSeconds(40)
+          }
+          return new Promise<DirectTryOnResult>(function (resolve) {
+            resolveSecondRun = resolve
+          })
+        })
+      renderTryOnPage({ runTryOn: runTryOnMock })
+
+      dropPersonFile(makeImageFile())
+      fireEvent.click(screen.getByRole('button', { name: CTA_NAME }))
+      expect(screen.getByText('còn khoảng 20 giây')).toBeTruthy()
+
+      // Đổi ảnh → huỷ lượt cũ; chạy lượt mới với eta khác → đếm ngược theo eta mới.
+      dropPersonFile(makeImageFile('person-2.png'))
+      expect(screen.queryByText(/còn khoảng/)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: CTA_NAME }))
+      expect(screen.getByText('còn khoảng 40 giây')).toBeTruthy()
+
+      resolveSecondRun({
+        objectUrl: 'blob:https://assets.test/tryon-second',
+        blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+      })
+      await act(async function () {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.getByAltText('Ảnh kết quả mặc thử')).toBeTruthy()
+      expect(screen.queryByRole('progressbar')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('đổi ảnh mới khi đang tạo ảnh → hủy lượt chạy cũ, kết quả về muộn của lượt cũ không hiện ra', async function () {
