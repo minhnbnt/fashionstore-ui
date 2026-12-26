@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { Link, useParams } from 'react-router'
 
+import { useListCategories } from '@generated/endpoints/categories/categories'
 import { useDetail1 } from '@generated/endpoints/products/products'
 import {
   ArrowClockwise,
@@ -15,7 +16,7 @@ import {
 
 import { PageSkeleton } from '@/components/ui/Skeleton'
 import { etaProgressPercent, etaRemainingSeconds } from '@/lib/ai/tryOnProgress'
-import { inferTryOnMode, runDirectTryOn } from '@/lib/ai/vtonClient'
+import { categorySlugById, inferTryOnMode, runDirectTryOn } from '@/lib/ai/vtonClient'
 import { fallbackImageOnError, takeData, urlOrPlaceholder } from '@/lib/api/apiAdapters'
 import { MAX_IMAGE_BYTES } from '@/lib/api/uploadImage'
 import { priceLabel } from '@/lib/format'
@@ -30,6 +31,7 @@ import {
 } from '@/lib/ui/styles'
 
 import type { DirectTryOnInput, DirectTryOnResult, TryOnStatus } from '@/lib/ai/vtonClient'
+import type { CategoryResponse } from '@generated/model/categoryResponse'
 import type { ProductResponse } from '@generated/model/productResponse'
 
 export interface VirtualTryOnProps {
@@ -84,6 +86,11 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
   const detailQuery = useDetail1(id, {
     query: { enabled: id !== '' },
   })
+  const categoriesQuery = useListCategories()
+  let categories: CategoryResponse[] = []
+  if (categoriesQuery.data !== undefined) {
+    categories = takeData(categoriesQuery.data)
+  }
 
   const [personImage, setPersonImage] = useState<UploadedPersonImage | null>(null)
   const [selectedGarmentIndex, setSelectedGarmentIndex] = useState(0)
@@ -429,7 +436,10 @@ export default function VirtualTryOn(props: VirtualTryOnProps = {}) {
       runner = props.runTryOn
     }
 
-    const mode = inferTryOnMode(product.name ?? '', product.description ?? '')
+    const mode = inferTryOnMode(
+      product.name ?? '',
+      categorySlugById(categories, product.categoryId),
+    )
     let extraRequest: string | undefined
     if (extraInstruction.trim() !== '') {
       extraRequest = extraInstruction.trim()

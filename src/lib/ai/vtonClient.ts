@@ -2,6 +2,8 @@ import { getAuthClient } from '@/lib/auth'
 
 import { readAgentConfig } from './agent'
 
+import type { CategoryResponse } from '@generated/model/categoryResponse'
+
 export type TryOnMode = 'top' | 'bottom' | 'full'
 
 export interface TryOnStatus {
@@ -32,21 +34,55 @@ export interface DirectTryOnResult {
 const FAILED_MESSAGE = 'Tạo ảnh thử đồ thất bại, vui lòng thử lại sau.'
 const RESULT_FETCH_FAILED_MESSAGE = 'Không tải được ảnh kết quả thử đồ, vui lòng thử lại sau.'
 
-export function inferTryOnMode(name: string, description: string): TryOnMode {
-  const combined = (name + ' ' + description).toLowerCase()
-  if (
-    combined.includes('đầm') ||
-    combined.includes('váy liền') ||
-    combined.includes('jumpsuit') ||
-    combined.includes('set') ||
-    combined.includes('bộ')
-  ) {
-    return 'full'
-  }
-  if (combined.includes('quần') || combined.includes('chân váy')) {
+const FULL_KEYWORDS = ['đầm', 'váy liền', 'jumpsuit', 'set', 'bộ']
+const BOTTOM_KEYWORDS = ['quần', 'chân váy']
+
+/** Suy luận chế độ thử đồ theo category (tag) của sản phẩm — category là tín hiệu
+ *  quyết định. Chỉ khi chưa biết category (slug lạ/rỗng) mới đoán theo TÊN sản
+ *  phẩm; tuyệt đối không quét mô tả vì chữ marketing dễ gây nhiễu ("bộ sưu tập",
+ *  "mặc buông ngoài quần jeans"...). Riêng vay-dam: tên có "chân váy" vẫn là
+ *  bottom chứ không phải đầm 1 mảnh. */
+export function inferTryOnMode(name: string, categorySlug?: string | null): TryOnMode {
+  const loweredName = name.toLowerCase()
+  if (categorySlug === 'quan') {
     return 'bottom'
   }
+  if (categorySlug === 'vay-dam') {
+    if (loweredName.includes('chân váy')) {
+      return 'bottom'
+    }
+    return 'full'
+  }
+  if (categorySlug === 'ao' || categorySlug === 'ao-khoác') {
+    return 'top'
+  }
+  for (const keyword of FULL_KEYWORDS) {
+    if (loweredName.includes(keyword)) {
+      return 'full'
+    }
+  }
+  for (const keyword of BOTTOM_KEYWORDS) {
+    if (loweredName.includes(keyword)) {
+      return 'bottom'
+    }
+  }
   return 'top'
+}
+
+/** Tìm slug của category khớp categoryId trong danh mục đã tải; không thấy → null. */
+export function categorySlugById(
+  categories: CategoryResponse[],
+  categoryId?: string | null,
+): string | null {
+  if (categoryId === undefined || categoryId === null) {
+    return null
+  }
+  for (const category of categories) {
+    if (category.id === categoryId && category.slug !== undefined && category.slug !== '') {
+      return category.slug
+    }
+  }
+  return null
 }
 
 function generatingStatus(): TryOnStatus {

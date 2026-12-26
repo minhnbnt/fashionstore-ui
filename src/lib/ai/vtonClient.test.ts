@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { inferTryOnMode, runDirectTryOn } from './vtonClient'
+import { categorySlugById, inferTryOnMode, runDirectTryOn } from './vtonClient'
 
 import type { DirectTryOnInput } from './vtonClient'
 
@@ -52,20 +52,52 @@ afterEach(function () {
 })
 
 describe('inferTryOnMode', function () {
-  it('phân loại top cho áo thông thường', function () {
-    expect(inferTryOnMode('Áo sơ mi lụa', 'Áo tay dài cổ đức')).toBe('top')
+  it('dùng category làm tín hiệu chính: ao và ao-khoác → top', function () {
+    expect(inferTryOnMode('Áo sơ mi lụa', 'ao')).toBe('top')
+    expect(inferTryOnMode('Áo Khoác Denim', 'ao-khoác')).toBe('top')
   })
 
-  it('phân loại bottom cho quần và chân váy', function () {
-    expect(inferTryOnMode('Quần jean ống rộng', 'Vải denim co giãn')).toBe('bottom')
-    expect(inferTryOnMode('Chân váy xếp ly', 'Dáng chữ A thanh lịch')).toBe('bottom')
+  it('dùng category làm tín hiệu chính: quan → bottom', function () {
+    expect(inferTryOnMode('Quần jean ống rộng', 'quan')).toBe('bottom')
   })
 
-  it('ưu tiên phân loại full cho đầm, bộ, set kể cả khi tên hoặc mô tả có chữ quần', function () {
-    expect(inferTryOnMode('Đầm maxi đi biển', 'Váy liền thân họa tiết hoa')).toBe('full')
-    expect(inferTryOnMode('Bộ pijama áo quần lụa', 'Mặc nhà thoáng mát')).toBe('full')
-    expect(inferTryOnMode('Set vest nữ kèm quần âu', 'Thiết kế công sở')).toBe('full')
-    expect(inferTryOnMode('Jumpsuit linen', 'Thiết kế ống suông')).toBe('full')
+  it('vay-dam: tên có "chân váy" → bottom, còn lại là váy/đầm 1 mảnh → full', function () {
+    expect(inferTryOnMode('Chân Váy Nữ Xếp Ly Vải Nylon', 'vay-dam')).toBe('bottom')
+    expect(inferTryOnMode('Đầm maxi đi biển', 'vay-dam')).toBe('full')
+    expect(inferTryOnMode('Váy Hai Dây Lụa', 'vay-dam')).toBe('full')
+  })
+
+  it('không biết category → suy luận theo tên, ưu tiên full trước bottom', function () {
+    expect(inferTryOnMode('Bộ pijama áo quần lụa')).toBe('full')
+    expect(inferTryOnMode('Set vest nữ kèm quần âu')).toBe('full')
+    expect(inferTryOnMode('Jumpsuit linen')).toBe('full')
+    expect(inferTryOnMode('Quần jean ống rộng')).toBe('bottom')
+    expect(inferTryOnMode('Chân váy xếp ly')).toBe('bottom')
+    expect(inferTryOnMode('Áo sơ mi lụa')).toBe('top')
+    expect(inferTryOnMode('')).toBe('top')
+  })
+
+  it('category lạ hoặc rỗng → rơi về suy luận theo tên', function () {
+    expect(inferTryOnMode('Quần jean ống rộng', 'phu-kien')).toBe('bottom')
+    expect(inferTryOnMode('Áo sơ mi lụa', null)).toBe('top')
+  })
+})
+
+describe('categorySlugById', function () {
+  const categories = [
+    { id: 'cat-ao', slug: 'ao', name: 'Áo' },
+    { id: 'cat-quan', slug: 'quan', name: 'Quần' },
+  ]
+
+  it('trả về slug của category khớp categoryId', function () {
+    expect(categorySlugById(categories, 'cat-ao')).toBe('ao')
+    expect(categorySlugById(categories, 'cat-quan')).toBe('quan')
+  })
+
+  it('trả về null khi không tìm thấy category hoặc thiếu categoryId', function () {
+    expect(categorySlugById(categories, 'cat-khac')).toBe(null)
+    expect(categorySlugById(categories, undefined)).toBe(null)
+    expect(categorySlugById([], 'cat-ao')).toBe(null)
   })
 })
 
