@@ -18,6 +18,7 @@ import {
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import { PageSkeleton } from '@/components/ui/Skeleton'
 import StatePanel from '@/components/ui/StatePanel'
+import { formatCountdown, usePaymentExpiry } from '@/hooks/usePaymentExpiry'
 import {
   fallbackImageOnError,
   hookErrorMessage,
@@ -58,6 +59,17 @@ export default function VietQrPayment() {
   if (sessionQuery.data !== undefined) {
     session = takeData(sessionQuery.data)
   }
+
+  const isAwaitingSession = session?.status === 'PENDING' || session?.status === 'UNDERPAID'
+  let activeExpiresAt: string | null = null
+  if (isAwaitingSession && session?.expiresAt) {
+    activeExpiresAt = session.expiresAt
+  }
+  const expiry = usePaymentExpiry([activeExpiresAt], function () {
+    void sessionQuery.refetch()
+  })
+  const isLocallyExpired = isAwaitingSession && expiry.isExpired(session?.expiresAt)
+  const remainingMs = expiry.remainingMs(activeExpiresAt)
 
   async function handleCopy(label: string, value: string | undefined) {
     if (!value) {
@@ -233,7 +245,7 @@ export default function VietQrPayment() {
             </div>
           )}
 
-          {(session.status === 'EXPIRED' || session.status === 'FAILED') && (
+          {(session.status === 'EXPIRED' || session.status === 'FAILED' || isLocallyExpired) && (
             <div
               role="alert"
               className="flex items-start gap-3 rounded-3xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
@@ -262,22 +274,31 @@ export default function VietQrPayment() {
                     src={urlOrPlaceholder(session.qrImageUrl)}
                     alt="Mã VietQR thanh toán"
                     onError={fallbackImageOnError}
-                    className="mx-auto h-64 w-64 object-contain"
+                    className={cn(
+                      'mx-auto h-64 w-64 object-contain',
+                      (session.status === 'EXPIRED' ||
+                        session.status === 'FAILED' ||
+                        isLocallyExpired) &&
+                        'opacity-40 grayscale',
+                    )}
                   />
                 </div>
 
-                {Boolean(session.qrImageUrl) && (
-                  <a
-                    href={session.qrImageUrl}
-                    download={`vietqr-${session.txnRef ?? 'payment'}.png`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white/80 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
-                  >
-                    <DownloadSimple size={14} weight="bold" />
-                    <span>Tải ảnh mã QR</span>
-                  </a>
-                )}
+                {Boolean(session.qrImageUrl) &&
+                  session.status !== 'EXPIRED' &&
+                  session.status !== 'FAILED' &&
+                  !isLocallyExpired && (
+                    <a
+                      href={session.qrImageUrl}
+                      download={`vietqr-${session.txnRef ?? 'payment'}.png`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white/80 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
+                    >
+                      <DownloadSimple size={14} weight="bold" />
+                      <span>Tải ảnh mã QR</span>
+                    </a>
+                  )}
 
                 {Boolean(session.expiresAt) && (
                   <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
@@ -285,6 +306,14 @@ export default function VietQrPayment() {
                     <strong className="font-bold text-zinc-800 dark:text-zinc-200">
                       {formatDateTime(session.expiresAt)}
                     </strong>
+                  </p>
+                )}
+
+                {isAwaitingSession && !isLocallyExpired && remainingMs !== null && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+                    <Clock size={13} weight="bold" />
+                    <span>Còn lại</span>
+                    <span className="font-mono tabular-nums">{formatCountdown(remainingMs)}</span>
                   </p>
                 )}
 

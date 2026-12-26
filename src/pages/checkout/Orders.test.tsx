@@ -2,7 +2,7 @@ import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -23,6 +23,7 @@ const {
   createReviewMutate,
   updateReviewMutate,
   createReturnMutate,
+  mockOrdersRefetch,
 } = vi.hoisted(() => ({
   ordersState: { list: [] as OrderResponse[] },
   returnsState: { list: [] as ReturnRequestResponse[] },
@@ -34,6 +35,7 @@ const {
   createReviewMutate: vi.fn(),
   updateReviewMutate: vi.fn(),
   createReturnMutate: vi.fn(),
+  mockOrdersRefetch: vi.fn(),
 }))
 
 vi.mock('@/hooks/useSession', () => ({
@@ -48,6 +50,7 @@ vi.mock('@generated/endpoints/orders/orders', () => ({
     data: { status: 200, data: ordersState.list },
     isLoading: false,
     isError: false,
+    refetch: mockOrdersRefetch,
   }),
   useCancel1: () => ({ mutate: cancelMutate, isPending: false }),
   useConfirmReceipt: () => ({ mutate: confirmReceiptMutate, isPending: false }),
@@ -414,5 +417,66 @@ describe('Orders page (1.4.5 + 1.4.6)', () => {
 
     expect(retryVietQrMutate).toHaveBeenCalledWith({ id: 'o-awaiting' }, expect.anything())
     expect(screen.getByText('qr-page:NET5566778899')).toBeTruthy()
+  })
+
+  it('đơn AWAITING_PAYMENT tự đổi nhãn sang Quá hạn thanh toán, khóa nút thanh toán và gọi refetch khi chạm paymentExpiresAt', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-26T12:14:57Z'))
+    mockOrdersRefetch.mockReset()
+    ordersState.list = [
+      {
+        id: 'o-await-exp',
+        code: 'ORD-AWAIT-EXP',
+        shopId: 's1',
+        shopName: 'Shop Alpha',
+        status: 'AWAITING_PAYMENT',
+        paymentMethod: 'VIETQR',
+        paymentStatus: 'UNPAID',
+        paymentTxnRef: 'NET999',
+        paymentExpiresAt: '2026-11-26T12:15:00Z',
+        total: 520000,
+        items: [],
+        createdAt: '2026-11-26T12:00:00Z',
+      },
+    ]
+
+    renderOrders('/account/orders?tab=AWAITING_PAYMENT')
+
+    expect(screen.getByText(/00:03/)).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getAllByText(/Quá hạn thanh toán/i).length).toBeGreaterThan(0)
+    const payNowBtn = screen.getByRole('button', {
+      name: 'Thanh toán ngay (Mã QR)',
+    }) as HTMLButtonElement
+    expect(payNowBtn.disabled).toBe(true)
+    expect(mockOrdersRefetch).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('hiển thị lý do Quá hạn thanh toán trên thẻ đơn CANCELLED', () => {
+    ordersState.list = [
+      {
+        id: 'o-cancelled-exp',
+        code: 'ORD-EXP-DONE',
+        shopId: 's1',
+        shopName: 'Shop Alpha',
+        status: 'CANCELLED',
+        paymentMethod: 'VIETQR',
+        paymentStatus: 'FAILED',
+        cancelReason: 'PAYMENT_EXPIRED',
+        cancelledBy: 'SYSTEM',
+        total: 520000,
+        items: [],
+        createdAt: '2026-11-26T12:00:00Z',
+      },
+    ]
+
+    renderOrders('/account/orders?tab=CANCELLED')
+
+    expect(screen.getByText(/Quá hạn thanh toán/)).toBeTruthy()
   })
 })

@@ -2,7 +2,7 @@ import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -24,6 +24,7 @@ const {
   confirmReceiptMutate,
   retryVietQrMutate,
   reorderMutateAsync,
+  mockDetailRefetch,
 } = vi.hoisted(() => ({
   orderState: { value: null as OrderResponse | null },
   trackingState: { list: [] as OrderTrackingEventResponse[] },
@@ -34,6 +35,7 @@ const {
   confirmReceiptMutate: vi.fn(),
   retryVietQrMutate: vi.fn(),
   reorderMutateAsync: vi.fn(),
+  mockDetailRefetch: vi.fn(),
 }))
 
 vi.mock('@/hooks/useSession', () => ({
@@ -54,6 +56,7 @@ vi.mock('@generated/endpoints/orders/orders', () => ({
       data,
       isLoading: false,
       isError: false,
+      refetch: mockDetailRefetch,
     }
   },
   useTracking1: () => ({
@@ -190,10 +193,12 @@ beforeEach(() => {
   confirmReceiptMutate.mockReset()
   retryVietQrMutate.mockReset()
   reorderMutateAsync.mockReset()
+  mockDetailRefetch.mockReset()
 })
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
 })
 
 describe('OrderDetail (1.4.5 + 1.4.6)', () => {
@@ -297,5 +302,45 @@ describe('OrderDetail (1.4.5 + 1.4.6)', () => {
 
     expect(screen.getByText('Đã hoàn tiền →')).toBeTruthy()
     expect(screen.queryByText('Đã hoàn tiền về Ví của tôi →')).toBeNull()
+  })
+
+  it('đơn AWAITING_PAYMENT tự đổi sang Quá hạn thanh toán, khóa nút Thanh toán ngay và gọi refetch khi hết hạn', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-26T12:14:56Z'))
+    orderState.value = {
+      id: 'o-await-exp',
+      code: 'ORD-AWAIT-EXP',
+      shopId: 's-1',
+      shopName: 'Boutique',
+      status: 'AWAITING_PAYMENT',
+      paymentMethod: 'VIETQR',
+      paymentStatus: 'UNPAID',
+      paymentTxnRef: 'NET999',
+      paymentExpiresAt: '2026-11-26T12:15:00Z',
+      total: 420000,
+      items: [],
+      createdAt: '2026-11-26T12:00:00Z',
+    }
+    returnsState.list = []
+    trackingState.list = []
+
+    renderDetail('o-await-exp')
+
+    expect(screen.getByText(/00:04/)).toBeTruthy()
+    const payBtnBefore = screen.getByRole('button', {
+      name: 'Thanh toán ngay (Mã QR)',
+    }) as HTMLButtonElement
+    expect(payBtnBefore.disabled).toBe(false)
+
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+
+    expect(screen.getAllByText(/Quá hạn thanh toán/i).length).toBeGreaterThan(0)
+    const payBtnAfter = screen.getByRole('button', {
+      name: 'Thanh toán ngay (Mã QR)',
+    }) as HTMLButtonElement
+    expect(payBtnAfter.disabled).toBe(true)
+    expect(mockDetailRefetch).toHaveBeenCalledTimes(1)
   })
 })

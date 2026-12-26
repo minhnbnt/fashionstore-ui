@@ -2,22 +2,25 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import VietQrPayment from './VietQrPayment'
 
 import type { VietQrSessionResponse } from '@generated/model/vietQrSessionResponse'
 
-const { sessionState, mockUseGetVietQrSession, mockNotifySuccess } = vi.hoisted(() => ({
-  sessionState: {
-    value: null as VietQrSessionResponse | null,
-    isLoading: false,
-    isError: false,
-  },
-  mockUseGetVietQrSession: vi.fn(),
-  mockNotifySuccess: vi.fn(),
-}))
+const { sessionState, mockUseGetVietQrSession, mockNotifySuccess, mockRefetch } = vi.hoisted(
+  () => ({
+    sessionState: {
+      value: null as VietQrSessionResponse | null,
+      isLoading: false,
+      isError: false,
+    },
+    mockUseGetVietQrSession: vi.fn(),
+    mockNotifySuccess: vi.fn(),
+    mockRefetch: vi.fn(),
+  }),
+)
 
 vi.mock('@/lib/notifications', () => ({
   notify: {
@@ -86,6 +89,7 @@ beforeEach(() => {
   sessionState.isLoading = false
   sessionState.isError = false
   mockNotifySuccess.mockReset()
+  mockRefetch.mockReset()
   mockUseGetVietQrSession.mockReset()
   mockUseGetVietQrSession.mockImplementation(() => {
     let data = undefined
@@ -96,12 +100,14 @@ beforeEach(() => {
       data,
       isLoading: sessionState.isLoading,
       isError: sessionState.isError,
+      refetch: mockRefetch,
     }
   })
 })
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
 })
 
 describe('VietQrPayment (/payment/qr/:txnRef)', () => {
@@ -169,5 +175,26 @@ describe('VietQrPayment (/payment/qr/:txnRef)', () => {
       state: { data: { status: 200, data: sessionState.value } },
     })
     expect(interval).toBe(3000)
+  })
+
+  it('đếm ngược expiresAt và tự hiển thị cảnh báo hết hạn + refetch ngay khi chạm 0 mà không cần reload', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-26T12:14:55Z'))
+    sessionState.value = sampleSession({
+      status: 'PENDING',
+      expiresAt: '2026-11-26T12:15:00Z',
+    })
+
+    renderVietQrPayment()
+
+    expect(screen.getByText('00:05')).toBeTruthy()
+    expect(screen.queryByText(/Phiên thanh toán đã hết hạn/i)).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+
+    expect(screen.getByText(/Phiên thanh toán đã hết hạn/i)).toBeTruthy()
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
   })
 })
