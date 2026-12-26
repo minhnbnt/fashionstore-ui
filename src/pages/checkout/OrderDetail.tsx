@@ -49,6 +49,7 @@ import ReviewModal, { type ReviewSubmitPayload } from '@/components/order/Review
 import ReviewProductPickerModal from '@/components/order/ReviewProductPickerModal'
 import ShipmentTrackingCard from '@/components/order/ShipmentTrackingCard'
 import StatePanel from '@/components/ui/StatePanel'
+import { formatCountdown, usePaymentExpiry } from '@/hooks/usePaymentExpiry'
 import {
   fallbackImageOnError,
   hookErrorMessage,
@@ -113,6 +114,13 @@ export default function OrderDetail() {
       enabled: id !== '',
       staleTime: 0,
       refetchOnMount: 'always',
+      refetchInterval: (query) => {
+        const res = query.state.data
+        if (res !== undefined && res.status === 200 && res.data.status === 'AWAITING_PAYMENT') {
+          return 15_000
+        }
+        return false
+      },
     },
   })
   const trackingQuery = useTracking1(id, { query: { enabled: id !== '' } })
@@ -146,6 +154,11 @@ export default function OrderDetail() {
   if (detailQuery.data !== undefined) {
     order = takeData(detailQuery.data)
   }
+  const awaitingPaymentExpiresAt =
+    order?.status === 'AWAITING_PAYMENT' ? (order.paymentExpiresAt ?? null) : null
+  const paymentExpiry = usePaymentExpiry([awaitingPaymentExpiresAt], () => {
+    void detailQuery.refetch()
+  })
   let trackingEvents: OrderTrackingEventResponse[] = []
   if (trackingQuery.data !== undefined) {
     trackingEvents = takeData(trackingQuery.data)
@@ -196,6 +209,10 @@ export default function OrderDetail() {
     )
   } else if (order !== undefined) {
     const status = orderStatusMeta(order.status)
+    const isPaymentExpired =
+      order.status === 'AWAITING_PAYMENT' && paymentExpiry.isExpired(order.paymentExpiresAt)
+    const paymentRemainingMs =
+      order.status === 'AWAITING_PAYMENT' ? paymentExpiry.remainingMs(order.paymentExpiresAt) : null
     const latestReturn = orderReturns[0]
     const effectiveReturnStatus = latestReturn?.status ?? order.returnStatus ?? null
     const retMeta = returnStatusMeta(effectiveReturnStatus)
@@ -387,9 +404,22 @@ export default function OrderDetail() {
                 <h1 className="font-mono text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
                   {order.code}
                 </h1>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${status.className}`}>
-                  {status.label}
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    isPaymentExpired
+                      ? 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-200'
+                      : status.className
+                  }`}
+                >
+                  {isPaymentExpired ? 'Quá hạn thanh toán' : status.label}
                 </span>
+                {order.status === 'AWAITING_PAYMENT' &&
+                  !isPaymentExpired &&
+                  paymentRemainingMs !== null && (
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800 tabular-nums dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+                      Còn lại {formatCountdown(paymentRemainingMs)}
+                    </span>
+                  )}
                 {retMeta !== null && (
                   <span className={`rounded-full px-3 py-1 text-xs font-bold ${retMeta.className}`}>
                     {retMeta.label}
@@ -431,9 +461,9 @@ export default function OrderDetail() {
               {order.status === 'AWAITING_PAYMENT' && (
                 <button
                   type="button"
-                  disabled={retryVietQrMutation.isPending}
+                  disabled={retryVietQrMutation.isPending || isPaymentExpired}
                   onClick={handleRetryVietQr}
-                  className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
+                  className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <QrCode size={15} weight="bold" />
                   <span>Thanh toán ngay (Mã QR)</span>

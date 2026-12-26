@@ -45,6 +45,7 @@ import ReturnRequestModal from '@/components/order/ReturnRequestModal'
 import ReviewModal, { type ReviewSubmitPayload } from '@/components/order/ReviewModal'
 import ReviewProductPickerModal from '@/components/order/ReviewProductPickerModal'
 import StatePanel from '@/components/ui/StatePanel'
+import { formatCountdown, usePaymentExpiry } from '@/hooks/usePaymentExpiry'
 import { useSessionQuery } from '@/hooks/useSession'
 import {
   fallbackImageOnError,
@@ -55,6 +56,7 @@ import {
 } from '@/lib/api/apiAdapters'
 import { formatDateTime, formatVnd } from '@/lib/format'
 import { notify } from '@/lib/notifications'
+import { cancelReasonLabel } from '@/lib/order/orderMonitoring'
 import {
   BUYER_ORDER_TABS,
   type BuyerOrderTabKey,
@@ -198,6 +200,17 @@ export default function Orders() {
       enabled: isLoggedIn,
       staleTime: 0,
       refetchOnMount: 'always',
+      refetchInterval: (query) => {
+        const res = query.state.data
+        if (
+          res !== undefined &&
+          res.status === 200 &&
+          res.data.some((o) => o.status === 'AWAITING_PAYMENT')
+        ) {
+          return 15_000
+        }
+        return false
+      },
     },
   })
   const returnsQuery = useMyReturns({ query: { enabled: isLoggedIn } })
@@ -217,6 +230,15 @@ export default function Orders() {
     }
     return takeData(ordersQuery.data)
   }, [ordersQuery.data])
+
+  const awaitingExpiryTargets = useMemo(
+    () =>
+      orders.filter((o) => o.status === 'AWAITING_PAYMENT').map((o) => o.paymentExpiresAt ?? null),
+    [orders],
+  )
+  const paymentExpiry = usePaymentExpiry(awaitingExpiryTargets, () => {
+    void ordersQuery.refetch()
+  })
 
   const returns = useMemo(() => {
     if (returnsQuery.data === undefined) {
@@ -637,6 +659,12 @@ export default function Orders() {
       <div className="space-y-4">
         {filteredOrders.map((order) => {
           const orderStatus = orderStatusMeta(order.status)
+          const isPaymentExpired =
+            order.status === 'AWAITING_PAYMENT' && paymentExpiry.isExpired(order.paymentExpiresAt)
+          const paymentRemainingMs =
+            order.status === 'AWAITING_PAYMENT'
+              ? paymentExpiry.remainingMs(order.paymentExpiresAt)
+              : null
           const retStatus = effectiveReturnStatus(order, latestReturnByOrderId)
           const retMeta = returnStatusMeta(retStatus)
           const showReceiptBtn = canConfirmReceipt(order.status, order.receivedAt, retStatus)
@@ -676,10 +704,21 @@ export default function Orders() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-bold ${orderStatus.className}`}
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      isPaymentExpired
+                        ? 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-200'
+                        : orderStatus.className
+                    }`}
                   >
-                    {orderStatus.label}
+                    {isPaymentExpired ? 'Quá hạn thanh toán' : orderStatus.label}
                   </span>
+                  {order.status === 'AWAITING_PAYMENT' &&
+                    !isPaymentExpired &&
+                    paymentRemainingMs !== null && (
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800 tabular-nums dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+                        Còn lại {formatCountdown(paymentRemainingMs)}
+                      </span>
+                    )}
                   {retMeta !== null && (
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-bold ${retMeta.className}`}
@@ -767,6 +806,12 @@ export default function Orders() {
                   </p>
                 )}
 
+              {order.status === 'CANCELLED' && Boolean(order.cancelReason) && (
+                <p className="rounded-2xl border border-rose-200 bg-rose-50/60 px-3.5 py-2 text-xs font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+                  Lý do hủy: {cancelReasonLabel(order.cancelReason, order.cancelledBy)}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sky-100 pt-3 dark:border-white/10">
                 <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
                   {Boolean(order.shippingCarrier) && Boolean(order.trackingCode) && (
@@ -806,7 +851,10 @@ export default function Orders() {
                   {order.status === 'AWAITING_PAYMENT' && (
                     <button
                       type="button"
-                      disabled={retryVietQrMutation.isPending && pendingRetryOrderId === order.id}
+                      disabled={
+                        (retryVietQrMutation.isPending && pendingRetryOrderId === order.id) ||
+                        isPaymentExpired
+                      }
                       onClick={() => handleRetryVietQr(order)}
                       className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                     >
