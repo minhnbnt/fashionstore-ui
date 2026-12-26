@@ -13,6 +13,7 @@ import {
   useToggleStatus,
   useUpdate1,
 } from '@generated/endpoints/shop-products/shop-products'
+import { useMine } from '@generated/endpoints/shops/shops'
 import {
   ArrowLeft,
   FloppyDisk,
@@ -112,6 +113,14 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
     query: { enabled: shopId !== '' && productId !== '' },
   })
   const categoriesQuery = useListCategories()
+  const mineShopsQuery = useMine()
+  let isShopUntrusted = false
+  if (mineShopsQuery.data !== undefined) {
+    const currentShop = takeData(mineShopsQuery.data).find(function (shop) {
+      return shop.id === shopId
+    })
+    isShopUntrusted = currentShop !== undefined && currentShop.isTrusted !== true
+  }
 
   // State
   const [initialized, setInitialized] = useState(false)
@@ -246,7 +255,7 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
 
   const updateMutation = useUpdate1({
     mutation: {
-      onSuccess: function () {
+      onSuccess: function (resp) {
         void queryClient.invalidateQueries({ queryKey: getListProductsQueryKey(shopId) })
         void queryClient.invalidateQueries({
           queryKey: getGetDetailQueryKey(shopId, productId),
@@ -255,8 +264,15 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
           queryKey: getGetAuditLogsQueryKey(shopId, productId),
         })
         void queryClient.invalidateQueries({ queryKey: getInventoryQueryKey(shopId) })
-        notify.success('Cập nhật sản phẩm thành công!')
         setIsSaving(false)
+        if (resp.data.status === 'PENDING' && status !== 'PENDING') {
+          setStatus('PENDING')
+          notify.success(
+            'Đã lưu. Sản phẩm chuyển về chờ duyệt và sẽ hiển thị lại sau khi được phê duyệt.',
+          )
+          return
+        }
+        notify.success('Cập nhật sản phẩm thành công!')
       },
       onError: function (err: unknown) {
         setIsSaving(false)
@@ -659,6 +675,16 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
         </div>
       )}
 
+      {isShopUntrusted && (status === 'ACTIVE' || status === 'HIDDEN') && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
+          <Info size={20} weight="fill" className="shrink-0 text-amber-600" />
+          <span>
+            Đổi tên, mô tả, danh mục, thông tin chi tiết hoặc thêm ảnh, video mới sẽ đưa sản phẩm về
+            trạng thái chờ duyệt và tạm ngừng bán. Đổi giá và tồn kho không cần duyệt lại.
+          </span>
+        </div>
+      )}
+
       {/* Top Bar Header */}
       <div className={cn(PANEL_CLASS, 'flex flex-wrap items-center justify-between gap-4 p-6')}>
         <div className="flex items-center gap-4">
@@ -689,7 +715,12 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
                   Tạm ẩn (HIDDEN)
                 </span>
               )}
-              {status !== 'ACTIVE' && status !== 'HIDDEN' && (
+              {status === 'PENDING' && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                  Chờ duyệt (PENDING)
+                </span>
+              )}
+              {status !== 'ACTIVE' && status !== 'HIDDEN' && status !== 'PENDING' && (
                 <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
                   {status}
                 </span>
@@ -717,18 +748,20 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
           </button>
 
           {/* Quick Toggle Status */}
-          <button
-            type="button"
-            disabled={isTogglingStatus}
-            onClick={handleToggleStatus}
-            className={cn(secondaryButtonClass(), 'px-4 py-2 text-xs')}
-          >
-            {isTogglingStatus && <SpinnerGap size={14} weight="bold" className="animate-spin" />}
-            {!isTogglingStatus && status === 'ACTIVE' && <EyeSlash size={16} weight="bold" />}
-            {!isTogglingStatus && status !== 'ACTIVE' && <Eye size={16} weight="bold" />}
-            {status === 'ACTIVE' && <span>Tạm ẩn sản phẩm</span>}
-            {status !== 'ACTIVE' && <span>Mở bán lại</span>}
-          </button>
+          {(status === 'ACTIVE' || status === 'HIDDEN') && (
+            <button
+              type="button"
+              disabled={isTogglingStatus}
+              onClick={handleToggleStatus}
+              className={cn(secondaryButtonClass(), 'px-4 py-2 text-xs')}
+            >
+              {isTogglingStatus && <SpinnerGap size={14} weight="bold" className="animate-spin" />}
+              {!isTogglingStatus && status === 'ACTIVE' && <EyeSlash size={16} weight="bold" />}
+              {!isTogglingStatus && status !== 'ACTIVE' && <Eye size={16} weight="bold" />}
+              {status === 'ACTIVE' && <span>Tạm ẩn sản phẩm</span>}
+              {status !== 'ACTIVE' && <span>Mở bán lại</span>}
+            </button>
+          )}
 
           {/* Save Button */}
           <button
@@ -873,6 +906,7 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
               <select
                 id="editProductStatus"
                 value={status}
+                disabled={status !== 'ACTIVE' && status !== 'HIDDEN'}
                 onChange={function (e) {
                   setStatus(e.target.value)
                 }}
@@ -880,6 +914,8 @@ export default function SellerEditProductTab({ shopId, productId, onBack }: Prop
               >
                 <option value="ACTIVE">ACTIVE - Đang bán công khai</option>
                 <option value="HIDDEN">HIDDEN - Tạm ẩn khỏi sàn</option>
+                {status === 'PENDING' && <option value="PENDING">PENDING - Chờ duyệt</option>}
+                {status === 'BANNED' && <option value="BANNED">BANNED - Bị gỡ</option>}
               </select>
             </div>
           </div>
