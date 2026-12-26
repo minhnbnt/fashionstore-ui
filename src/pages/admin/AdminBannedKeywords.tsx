@@ -171,7 +171,7 @@ export default function AdminBannedKeywords() {
   return (
     <AdminShell
       title="Từ khóa cấm"
-      description="Sản phẩm có tên hoặc mô tả chứa từ khóa (khớp nguyên từ, không phân biệt hoa thường) được tự gắn cờ vào hàng đợi báo cáo. Hệ thống không tự gỡ, admin quyết định."
+      description="Sản phẩm có tên hoặc mô tả chứa từ khóa (khớp nguyên từ, không phân biệt hoa thường, bắt cả khi bỏ dấu hoặc chèn ký tự) được tự gắn cờ vào hàng đợi báo cáo. Hệ thống không tự gỡ, admin quyết định."
       actions={
         <Link to="/admin/products" className={secondaryButtonClass()}>
           <ArrowLeft size={17} weight="bold" />
