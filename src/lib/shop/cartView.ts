@@ -39,7 +39,7 @@ export function classifyPriceChange(
   return null
 }
 
-export type StockState = 'out' | 'low' | 'ok'
+export type StockState = 'out' | 'over' | 'low' | 'ok'
 
 export function stockState(item: Pick<CartItemResponse, 'quantity' | 'stockQuantity'>): StockState {
   const stock = item.stockQuantity
@@ -49,7 +49,11 @@ export function stockState(item: Pick<CartItemResponse, 'quantity' | 'stockQuant
   if (stock <= 0) {
     return 'out'
   }
-  if ((item.quantity ?? 0) >= stock) {
+  const quantity = item.quantity ?? 0
+  if (quantity > stock) {
+    return 'over'
+  }
+  if (quantity === stock) {
     return 'low'
   }
   return 'ok'
