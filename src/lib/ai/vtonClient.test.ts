@@ -99,6 +99,12 @@ describe('runDirectTryOn', function () {
     const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async function (
       url: string,
     ) {
+      if (url === 'http://ai.test/api/try-on/eta') {
+        return new Response(
+          JSON.stringify({ estimatedSeconds: 75, source: 'fallback', updatedAt: null }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
       if (url === 'http://ai.test/api/try-on') {
         return new Response(
           JSON.stringify({
@@ -124,10 +130,11 @@ describe('runDirectTryOn', function () {
       garmentImageUrl: 'https://assets.test/garment.jpg',
       mode: 'top',
       onStatus,
+      onEtaSeconds: vi.fn(),
     })
 
-    expect(mockFetch).toHaveBeenCalledTimes(2)
-    const postArgs = mockFetch.mock.calls[0]
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    const postArgs = mockFetch.mock.calls[1]
     expect(postArgs?.[0]).toBe('http://ai.test/api/try-on')
     const postInit = postArgs?.[1] as RequestInit
     expect(postInit.method).toBe('POST')
@@ -147,9 +154,90 @@ describe('runDirectTryOn', function () {
       stepDesc: null,
     })
 
-    expect(mockFetch.mock.calls[1]?.[0]).toBe('https://assets.test/tryon/abc.png')
+    expect(mockFetch.mock.calls[2]?.[0]).toBe('https://assets.test/tryon/abc.png')
     expect(output.blob).toBeInstanceOf(Blob)
     expect(output.objectUrl).toMatch(/^blob:/)
+  })
+
+  it('lấy eta từ GET /api/try-on/eta (Bearer) trước khi POST rồi đẩy số giây về onEtaSeconds', async function () {
+    stubSession('test-jwt')
+    const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async function (
+      url: string,
+    ) {
+      if (url === 'http://ai.test/api/try-on/eta') {
+        return new Response(
+          JSON.stringify({ estimatedSeconds: 75, source: 'fallback', updatedAt: null }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(new Blob(['result'], { type: 'image/png' }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', mockFetch)
+
+    const onEtaSeconds = vi.fn()
+    await runDirectTryOn(makeInput({ onEtaSeconds }))
+
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    const etaArgs = mockFetch.mock.calls[0]
+    expect(etaArgs?.[0]).toBe('http://ai.test/api/try-on/eta')
+    const etaInit = etaArgs?.[1] as RequestInit
+    expect(etaInit.method).toBeUndefined()
+    expect((etaInit.headers as Record<string, string>).Authorization).toBe('Bearer test-jwt')
+    expect(mockFetch.mock.calls[1]?.[0]).toBe('http://ai.test/api/try-on')
+    expect(onEtaSeconds).toHaveBeenCalledTimes(1)
+    expect(onEtaSeconds).toHaveBeenCalledWith(75)
+  })
+
+  it('eta endpoint lỗi hoặc trả số vô nghĩa thì bỏ qua không bắn callback, try-on vẫn chạy trọn vẹn', async function () {
+    stubSession('test-jwt')
+    const mockFetch = vi.fn(async function (url: string) {
+      if (url === 'http://ai.test/api/try-on/eta') {
+        return new Response('boom', { status: 500 })
+      }
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(new Blob(['result'], { type: 'image/png' }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', mockFetch)
+
+    const onEtaSeconds = vi.fn()
+    const output = await runDirectTryOn(makeInput({ onEtaSeconds }))
+    expect(onEtaSeconds).not.toHaveBeenCalled()
+    expect(output.objectUrl).toMatch(/^blob:/)
+
+    const badPayloadFetch = vi.fn(async function (url: string) {
+      if (url === 'http://ai.test/api/try-on/eta') {
+        return new Response(JSON.stringify({ estimatedSeconds: -5 }), { status: 200 })
+      }
+      if (url === 'http://ai.test/api/try-on') {
+        return new Response(
+          JSON.stringify({
+            image: { key: 'tryon/abc.png', url: 'https://assets.test/tryon/abc.png' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(new Blob(['result'], { type: 'image/png' }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', badPayloadFetch)
+
+    const onEtaSeconds2 = vi.fn()
+    await runDirectTryOn(makeInput({ onEtaSeconds: onEtaSeconds2 }))
+    expect(onEtaSeconds2).not.toHaveBeenCalled()
   })
 
   it('có extraRequest thì đưa vào FormData (đã trim); rỗng/toàn khoảng trắng hoặc không gửi thì FormData không có field', async function () {
