@@ -11,10 +11,11 @@ import VirtualTryOn from './VirtualTryOn'
 import type { DirectTryOnInput, DirectTryOnResult, TryOnStatus } from '@/lib/ai/vtonClient'
 import type { ProductResponse } from '@generated/model/productResponse'
 
-const { uploadWithUrlMock, useDetail1Mock } = vi.hoisted(function () {
+const { uploadWithUrlMock, useDetail1Mock, useListCategoriesMock } = vi.hoisted(function () {
   return {
     uploadWithUrlMock: vi.fn(),
     useDetail1Mock: vi.fn(),
+    useListCategoriesMock: vi.fn(),
   }
 })
 
@@ -25,6 +26,12 @@ vi.mock('@/lib/api/uploadImage', function () {
 vi.mock('@generated/endpoints/products/products', function () {
   return {
     useDetail1: useDetail1Mock,
+  }
+})
+
+vi.mock('@generated/endpoints/categories/categories', function () {
+  return {
+    useListCategories: useListCategoriesMock,
   }
 })
 
@@ -78,13 +85,26 @@ function dropPersonFile(file: File) {
 
 const CTA_NAME = /Xem thử trên ảnh của tôi/i
 
+const CATEGORIES = [
+  { id: 'cat-ao', slug: 'ao', name: 'Áo' },
+  { id: 'cat-ao-khoac', slug: 'ao-khoác', name: 'Áo khoác' },
+  { id: 'cat-quan', slug: 'quan', name: 'Quần' },
+  { id: 'cat-vay-dam', slug: 'vay-dam', name: 'Váy & Đầm' },
+]
+
 beforeEach(function () {
   uploadWithUrlMock.mockReset()
   useDetail1Mock.mockReset()
+  useListCategoriesMock.mockReset()
   useDetail1Mock.mockReturnValue({
     isPending: false,
     isError: false,
     data: { status: 200, data: makeProduct() },
+  })
+  useListCategoriesMock.mockReturnValue({
+    isPending: false,
+    isError: false,
+    data: { status: 200, data: CATEGORIES },
   })
 })
 
@@ -339,6 +359,116 @@ describe('VirtualTryOn — Trang Thử đồ ảo (/try-on/:id)', function () {
     const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
     expect(callArg.extraRequest).toBe('giữ nguyên quần jean')
     expect(callArg.mode).toBe('top')
+  })
+
+  it('chọn mode theo category của sản phẩm — mô tả có từ gây nhiễu ("quần") cũng không làm sai mode', async function () {
+    useDetail1Mock.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        status: 200,
+        data: makeProduct({
+          name: 'Áo Sơ Mi Nam Vải Cotton Twill',
+          description: 'phù hợp khi mặc buông ngoài quần chinos hoặc quần jeans',
+          categoryId: 'cat-ao',
+        }),
+      },
+    })
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-cat',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    expect(runTryOnMock).toHaveBeenCalledTimes(1)
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.mode).toBe('top')
+  })
+
+  it('sản phẩm váy/đầm thuộc category vay-dam nhưng tên không có từ khóa → mode full', async function () {
+    useDetail1Mock.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        status: 200,
+        data: makeProduct({
+          name: 'Váy Hai Dây Lụa',
+          description: 'chất lụa mềm mại, thoáng mát',
+          categoryId: 'cat-vay-dam',
+        }),
+      },
+    })
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-vay',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.mode).toBe('full')
+  })
+
+  it('chân váy thuộc category vay-dam → vẫn là mode bottom', async function () {
+    useDetail1Mock.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        status: 200,
+        data: makeProduct({
+          name: 'Chân Váy Nữ Xếp Ly Vải Nylon',
+          description: 'dáng chữ A thanh lịch',
+          categoryId: 'cat-vay-dam',
+        }),
+      },
+    })
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-chanvay',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.mode).toBe('bottom')
+  })
+
+  it('không tải được danh mục category → suy luận mode theo tên sản phẩm', async function () {
+    useListCategoriesMock.mockReturnValue({ isPending: true, isError: false, data: undefined })
+    useDetail1Mock.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        status: 200,
+        data: makeProduct({
+          name: 'Bộ Đồ Ngủ Flannel',
+          description: 'mặc nhà thoáng mát',
+          categoryId: 'cat-ao',
+        }),
+      },
+    })
+    const runTryOnMock = vi.fn().mockResolvedValue({
+      objectUrl: 'blob:https://assets.test/tryon-bo',
+      blob: new Blob(['fake-png-bytes'], { type: 'image/png' }),
+    })
+    const user = userEvent.setup()
+    renderTryOnPage({ runTryOn: runTryOnMock })
+
+    dropPersonFile(makeImageFile())
+    await user.click(screen.getByRole('button', { name: CTA_NAME }))
+
+    const callArg = runTryOnMock.mock.calls[0]?.[0] as DirectTryOnInput
+    expect(callArg.mode).toBe('full')
   })
 
   it('khi sản phẩm có nhiều ảnh Garment → hiển thị danh sách mẫu trang phục và gửi đúng garmentImageUrl của mẫu đã chọn cho runTryOn', async function () {
